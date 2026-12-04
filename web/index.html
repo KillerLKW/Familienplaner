@@ -3,26 +3,42 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#214d47">
+  <meta name="theme-color" content="#3157d5">
+  <meta name="color-scheme" content="light dark">
   <title>Heute · Familienplaner</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./style.css">
+  <script defer src="./storage.js"></script>
   <script defer src="./app.js"></script>
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Zum Tagesplan</a>
   <header><div class="top">
-    <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Familienplaner</div>
+    <a class="brand" href="#main-content"><svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true"><rect width="40" height="40" rx="11" fill="var(--accent)"/><path d="m10 19 10-8 10 8v11H10V19Z" stroke="var(--on-accent)" stroke-width="2" stroke-linejoin="round"/><path d="m15 23 3 3 7-7" stroke="var(--on-accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Familienplaner</span></a>
     <button class="profile-button" id="profile">Profil wählen</button>
   </div></header>
-  <main>
-    <section class="hero" aria-labelledby="heading">
-      <div class="hero-copy"><p id="date"></p><h1 id="heading">Unser Tagesplan</h1><p id="summary" class="summary">Aufgaben werden geladen …</p></div>
-      <div class="scene" aria-hidden="true"><span class="sun"></span><span class="hill back"></span><span class="hill front"></span><span class="tree"></span><span class="house"><i></i><b></b></span></div>
+  <div class="workspace">
+    <nav class="sidebar" aria-label="Hauptnavigation">
+      <div class="menu-content"><p class="menu-title">Familienalltag</p>
+        <a class="menu-link" href="#main-content">Heute</a>
+        <a class="menu-link" href="#household">Unser Haushalt</a>
+      </div>
+      <div class="appearance"><label for="color-theme">Darstellung</label><select id="color-theme"><option value="blue">Blau</option><option value="green">Grün</option><option value="purple">Violett</option><option value="sand">Sand</option><option value="dark">Dunkel</option><option value="system">Systemeinstellung</option></select></div>
+    </nav>
+  <main id="main-content" tabindex="-1">
+    <section class="welcome" aria-labelledby="heading">
+      <div><p id="date" class="eyebrow"></p><h1 id="heading">Unser Tagesplan</h1><p id="summary" class="summary">Aufgaben werden geladen …</p><p id="storage-note" class="summary" hidden>Auf diesem Gerät gespeichert · keine Synchronisierung</p></div>
+      <button class="primary" id="new-task"><span aria-hidden="true">＋</span> Aufgabe</button>
     </section>
     <p id="status" role="status" hidden></p>
+    <section class="metrics" aria-label="Tagesübersicht">
+      <div class="metric"><span>Offene Aufgaben</span><strong id="metric-open">–</strong><small>Gemeinsam im Blick</small></div>
+      <div class="metric"><span>Unverteilt</span><strong id="metric-free">–</strong><small>Noch zu übernehmen</small></div>
+      <div class="metric"><span>Heute erledigt</span><strong id="metric-done">–</strong><small>Für heute geschafft</small></div>
+    </section>
     <div class="layout">
-      <section class="board">
-        <div class="section-head"><h2>Aufgaben</h2><button class="primary" id="new-task"><span aria-hidden="true">＋</span> Aufgabe</button></div>
+      <section class="board" aria-labelledby="tasks-heading">
+        <div class="section-head"><h2 id="tasks-heading">Aufgaben</h2></div>
         <div class="filters" aria-label="Aufgaben filtern" role="group">
           <button data-filter="all" aria-pressed="true">Alle</button>
           <button data-filter="mine" aria-pressed="false">Meine</button>
@@ -32,9 +48,10 @@
         <div id="empty" class="empty" hidden><span class="list-icon" aria-hidden="true">☷</span><strong id="empty-title"></strong><p id="empty-text"></p></div>
         <details id="done-section" hidden><summary id="done-count"></summary><ul class="tasks" id="done-tasks"></ul></details>
       </section>
-      <aside><div class="section-head"><h2>Unser Haushalt</h2></div><ul id="people"></ul><button id="new-person" class="secondary">＋ Person hinzufügen</button></aside>
+      <aside id="household" tabindex="-1" aria-labelledby="household-heading"><div class="section-head"><h2 id="household-heading">Unser Haushalt</h2></div><ul id="people"></ul><button id="new-person" class="secondary">＋ Person hinzufügen</button></aside>
     </div>
   </main>
+  </div>
   <dialog id="task-dialog" aria-labelledby="task-heading"><form id="task-form">
     <h2 id="task-heading">Aufgabe hinzufügen</h2>
     <label>Was ist zu tun?<input id="title" maxlength="140" required placeholder="z. B. Altglas wegbringen"></label>

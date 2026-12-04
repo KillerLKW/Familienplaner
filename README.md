@@ -2,6 +2,14 @@
 
 Ein gemeinsamer Tagesplan für das Heimnetz. Offene Aufgaben bleiben auch am nächsten Tag sichtbar. Abgehakte Aufgaben stehen bis zum Tageswechsel unter **Erledigt** und können dort wieder geöffnet werden. Der Tag richtet sich nach der Uhr des Servers.
 
+## GitHub Pages
+
+Die [Website auf GitHub Pages](https://killerlkw.github.io/Familienplaner/) verwendet dieselbe Oberfläche wie die Heimnetz-Version und speichert Personen und Aufgaben ausschließlich im Browser des jeweiligen Geräts. Zwischen Geräten findet keine Synchronisierung statt. Das Datum richtet sich dort nach der Geräteuhr. Beim Löschen der Websitedaten oder im privaten Browsermodus können diese Daten verloren gehen. Haushaltsdaten werden nicht ins Repository hochgeladen.
+
+Die Darstellung übernimmt Farben, Schrift, Navigation, Karten und Dialoge von TaskTracker und Investment Tracker. Unter **Darstellung** stehen Blau, Grün, Violett, Sand, Dunkel und die Systemeinstellung zur Wahl.
+
+Nach Änderungen an `web/` mit `python tools/build_pages.py` die statische Ausgabe in `docs/` aktualisieren und mit veröffentlichen. GitHub Pages verwendet den Branch `main` und den Ordner `/docs`. Zum lokalen Prüfen: `python -m http.server 8797 --directory docs`, dann `http://127.0.0.1:8797/` öffnen. Speichertests: `node --test tests/storage.test.cjs`.
+
 ## Auf dem Rechner ausprobieren
 
 Mit Python ab 3.8 im Projektordner starten. Alle benötigten Module gehören zur Python-Standardbibliothek.
@@ -19,7 +27,7 @@ Den Quellordner auf den Pi kopieren oder das private Repository dort klonen. Auf
 ```sh
 sudo install -d -m 755 /opt/familienplaner/web
 sudo install -m 644 server.py /opt/familienplaner/server.py
-sudo install -m 644 web/index.html web/style.css web/app.js /opt/familienplaner/web/
+sudo install -m 644 web/index.html web/style.css web/app.js web/storage.js /opt/familienplaner/web/
 sudo install -m 644 pi/familienplaner.service /etc/systemd/system/familienplaner.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now familienplaner.service

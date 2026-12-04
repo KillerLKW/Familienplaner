@@ -1,7 +1,37 @@
 "use strict";
 const $ = id => document.getElementById(id);
+const themes = ["blue", "green", "purple", "sand", "dark", "system"];
+const systemTheme = matchMedia("(prefers-color-scheme: dark)");
+let theme = "blue";
+try { theme = localStorage.getItem("family.theme") || "blue"; } catch {}
+if (!themes.includes(theme)) theme = "blue";
+function applyTheme() {
+  const resolved = theme === "system" ? (systemTheme.matches ? "dark" : "blue") : theme;
+  document.documentElement.dataset.colorTheme = resolved;
+  $("color-theme").value = theme;
+  document.querySelector('meta[name="theme-color"]').content = resolved === "dark" ? "#1c2635" : "#ffffff";
+}
+$("color-theme").onchange = event => {
+  theme = event.target.value;
+  try { localStorage.setItem("family.theme", theme); } catch {}
+  applyTheme();
+};
+systemTheme.addEventListener("change", () => { if (theme === "system") applyTheme(); });
+applyTheme();
+function updateNavigation() {
+  const target = location.hash === "#household" ? "#household" : "#main-content";
+  for (const link of document.querySelectorAll(".menu-link")) {
+    if (link.hash === target) link.setAttribute("aria-current", "location");
+    else link.removeAttribute("aria-current");
+  }
+}
+addEventListener("hashchange", updateNavigation);
+updateNavigation();
 let day = {members: [], tasks: [], date: ""};
-let actor = Number(localStorage.getItem("family.member")) || null;
+const localMode = document.documentElement.dataset.storage === "local";
+$("storage-note").hidden = !localMode;
+let actor = null;
+try { actor = Number(localStorage.getItem("family.member")) || null; } catch {}
 let filter = "all";
 let requestNumber = 0;
 let afterProfile = null;
@@ -33,6 +63,7 @@ function showError(message) {
 }
 
 async function api(path, body) {
+  if (localMode) return FamilyStore.request(path, body);
   const response = await fetch("./api/" + path, body === undefined ? {} : {
     method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)
   });
@@ -58,11 +89,11 @@ async function refresh() {
       $("status").hidden = true;
       delete $("status").dataset.offline;
     }
-  } catch {
+  } catch (error) {
     if (current !== requestNumber) return;
     $("status").hidden = false;
     $("status").dataset.offline = "1";
-    $("status").textContent = "Verbindung zum Pi unterbrochen. Der Plan wird automatisch neu geladen.";
+    $("status").textContent = localMode ? error.message : "Verbindung zum Pi unterbrochen. Der Plan wird automatisch neu geladen.";
   }
 }
 
@@ -110,6 +141,9 @@ function render() {
   }).format(new Date(day.date + "T12:00:00"));
   const active = day.tasks.filter(task => !task.finished);
   const completed = day.tasks.length - active.length;
+  $("metric-open").textContent = active.length;
+  $("metric-free").textContent = active.filter(task => task.owner === null).length;
+  $("metric-done").textContent = completed;
   $("summary").textContent = (active.length === 1 ? "1 offene Aufgabe" : active.length + " offene Aufgaben")
     + " · " + completed + " heute erledigt";
   for (const button of document.querySelectorAll("[data-filter]")) {
@@ -150,7 +184,7 @@ function openDialog(id) {
 
 function choose(id) {
   actor = id;
-  localStorage.setItem("family.member", id);
+  try { localStorage.setItem("family.member", id); } catch {}
   if (day.date) render();
   const callback = afterProfile;
   afterProfile = null;
@@ -227,3 +261,6 @@ $("task-form").onsubmit = event => {
 refresh();
 setInterval(() => { if (!document.hidden) refresh(); }, 4000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+addEventListener("storage", event => {
+  if (localMode && (event.key === "family.plan.v1" || event.key === null)) refresh();
+});
