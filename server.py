@@ -237,11 +237,13 @@ def main():
     with closing(sqlite3.connect(args.db)) as db:
         initialize(db)
     config_path = args.bring_config
+    credential_directory = None
     if config_path is None and os.environ.get("CREDENTIALS_DIRECTORY"):
-        config_path = Path(os.environ["CREDENTIALS_DIRECTORY"]) / "bring.json"
+        credential_directory = os.environ["CREDENTIALS_DIRECTORY"]
+        config_path = Path(credential_directory) / "bring.json"
     config, setup_error = None, None
     try:
-        config = load_config(config_path)
+        config = load_config(config_path, credential_directory=credential_directory)
     except BringError as error:
         setup_error = str(error)
     shopping = BringService(args.db, config, setup_error=setup_error)

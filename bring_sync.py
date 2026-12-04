@@ -18,13 +18,39 @@ class BringError(Exception):
     """A user-facing error which contains no upstream response or credentials."""
 
 
-def load_config(path):
+def _check_config_permissions(path, credential_directory=None):
+    info = path.lstat()
+    mode = stat.S_IMODE(info.st_mode)
+    if not stat.S_ISREG(info.st_mode):
+        raise BringError("Die Bring!-Konfiguration muss eine reguläre, geschützte Datei sein.")
+    if mode & 0o077 == 0:
+        return
+    # systemd grants the service's dynamic UID an ACL. Its ACL mask appears as
+    # group-read in stat(2), even though the owning group has no read permission.
+    # Accept that only for systemd's explicit, root-managed credential location.
+    if credential_directory is not None:
+        directory = Path(credential_directory)
+        managed_root = Path("/run/credentials").absolute()
+        if (directory.is_absolute() and directory.parent == managed_root
+                and path.absolute().parent == directory and path.name == "bring.json"
+                and ".." not in directory.parts):
+            parent = directory.lstat()
+            current_uid = getattr(os, "geteuid", lambda: 0)()
+            if (stat.S_ISDIR(parent.st_mode) and parent.st_uid in (0, current_uid)
+                    and info.st_uid in (0, current_uid)
+                    and stat.S_IMODE(parent.st_mode) & 0o027 == 0
+                    and mode in (0o400, 0o440)):
+                return
+    raise BringError("Die Bring!-Konfiguration ist nicht geschützt. Bitte die Dateirechte auf dem Server prüfen.")
+
+
+def load_config(path, credential_directory=None):
     if path is None:
         return None
     try:
         path = Path(path)
-        if os.name != "nt" and stat.S_IMODE(path.stat().st_mode) & 0o077:
-            raise BringError("Die Bring!-Konfiguration ist nicht geschützt. Bitte die Dateirechte auf dem Server prüfen.")
+        if os.name != "nt":
+            _check_config_permissions(path, credential_directory)
         config = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(config, dict):
             raise ValueError()

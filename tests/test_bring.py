@@ -5,17 +5,61 @@ from pathlib import Path
 import sqlite3
 import sys
 import tempfile
+import stat
 import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from bring_sync import BringAdapter, BringError, BringService, load_config
+from bring_sync import BringAdapter, BringError, BringService, load_config, _check_config_permissions
 
 LIST = "11111111-1111-4111-8111-111111111111"
 ITEM = "22222222-2222-4222-8222-222222222222"
 REQUEST = "33333333-3333-4333-8333-333333333333"
 CONFIG = {"email": "qa@example.invalid", "password": "NOT_A_REAL_PASSWORD", "list_uuid": LIST, "list_name": "Testliste"}
+
+
+class ConfigPermissionsTests(unittest.TestCase):
+    def check(self, file_mode, *, context=True, parent_mode=0o510, wrong_location=False, symlink=False):
+        directory = Path("/run/credentials").absolute() / "familienplaner.service"
+        if wrong_location:
+            directory = Path.cwd() / "credentials"
+        path = directory / "bring.json"
+        def metadata(target):
+            if target == path:
+                return SimpleNamespace(st_mode=(stat.S_IFLNK if symlink else stat.S_IFREG) | file_mode, st_uid=0)
+            if target == directory:
+                return SimpleNamespace(st_mode=stat.S_IFDIR | parent_mode, st_uid=0)
+            raise AssertionError("Unexpected filesystem access")
+        with patch.object(Path, "lstat", autospec=True, side_effect=metadata):
+            _check_config_permissions(path, directory if context else None)
+
+    def test_systemd_read_only_acl_mask_is_accepted(self):
+        self.check(0o440)
+        self.check(0o400, context=False)
+        self.check(0o600, context=False)
+
+    def test_group_read_is_rejected_for_normal_configuration(self):
+        with self.assertRaises(BringError):
+            self.check(0o640, context=False)
+        with self.assertRaises(BringError):
+            self.check(0o440, wrong_location=True)
+
+    def test_writable_or_public_credentials_remain_rejected(self):
+        for mode in (0o640, 0o660, 0o444, 0o446, 0o447, 0o450):
+            with self.subTest(mode=oct(mode)), self.assertRaises(BringError):
+                self.check(mode)
+        for mode in (0o550, 0o570, 0o511):
+            # Group-read/traverse is the ACL mask; only writable/public dirs fail.
+            if mode == 0o550:
+                self.check(0o440, parent_mode=mode)
+            else:
+                with self.assertRaises(BringError):
+                    self.check(0o440, parent_mode=mode)
+
+    def test_credential_symlink_is_rejected(self):
+        with self.assertRaises(BringError):
+            self.check(0o440, symlink=True)
 
 
 class FakeAdapter:
