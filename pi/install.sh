@@ -6,7 +6,7 @@ if [ "$(id -u)" != 0 ]; then
 fi
 source_dir=$(realpath "$1")
 enable_bring=${2:-0}
-for path in server.py bring_sync.py requirements-bring.txt web/index.html web/style.css web/app.js web/storage.js web/planning.js web/shopping.js web/favicon.svg web/favicon.ico web/apple-touch-icon.png web/icon-192.png web/icon-512.png web/manifest.webmanifest pi/familienplaner.service pi/bring.conf tools/setup_bring.py; do
+for path in server.py bring_sync.py requirements-bring.txt web/index.html web/style.css web/app.js web/storage.js web/planning.js web/shopping.js web/favicon.svg web/favicon.ico web/apple-touch-icon.png web/icon-192.png web/icon-512.png web/manifest.webmanifest pi/familienplaner.service pi/bring.conf pi/https-einrichten.sh tools/setup_bring.py; do
     test -f "$source_dir/$path"
 done
 python3 -c 'import sys; assert sys.version_info >= (3, 8), "Python 3.8 oder neuer erforderlich"'
@@ -52,4 +52,7 @@ fi
 systemctl daemon-reload
 systemctl enable --now familienplaner.service
 systemctl is-active familienplaner.service
+tr -d '\r' < "$source_dir/pi/https-einrichten.sh" > /opt/familienplaner/tools/https-einrichten.sh
+chmod 644 /opt/familienplaner/tools/https-einrichten.sh
+sh /opt/familienplaner/tools/https-einrichten.sh
 printf '%s\n' 'Einrichtung abgeschlossen. In der App unter Einkauf den Abruf prüfen.'

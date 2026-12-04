@@ -16,7 +16,7 @@ if ($Check) {
 $groups = @{
     '' = @('server.py','bring_sync.py','requirements-bring.txt')
     'web' = @('index.html','style.css','app.js','storage.js','planning.js','shopping.js','favicon.svg','favicon.ico','apple-touch-icon.png','icon-192.png','icon-512.png','manifest.webmanifest')
-    'pi' = @('familienplaner.service','bring.conf','install.sh')
+    'pi' = @('familienplaner.service','bring.conf','install.sh','https-einrichten.sh')
     'tools' = @('setup_bring.py')
 }
 foreach ($directory in $groups.Keys) {
@@ -29,6 +29,8 @@ $stage = '.familienplaner-upload-' + [guid]::NewGuid().ToString('N')
 $package = Join-Path ([IO.Path]::GetTempPath()) "$stage.zip"
 $enableBring = if ($Bring) { '1' } else { '0' }
 try {
+    # Windows PowerShell needs both assemblies loaded explicitly.
+    Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archive = [IO.Compression.ZipFile]::Open($package, [IO.Compression.ZipArchiveMode]::Create)
     try {
@@ -46,4 +48,4 @@ try {
 } finally {
     if (Test-Path -LiteralPath $package) { Remove-Item -LiteralPath $package }
 }
-Write-Host "Familienplaner: http://${Server}:8796/"
+Write-Host "Familienplaner: https://${Server}/familienplaner/"

@@ -38,7 +38,7 @@ Zugangsdaten stehen ausschließlich in `/etc/familienplaner/bring.json` mit Date
 
 Die von systemd bereitgestellte Kopie kann durch eine Zugriffs-ACL in `stat` als 440 erscheinen. Der Dienst akzeptiert diese schreibgeschützte Kopie ausschließlich im vom Dienstmanager übergebenen Verzeichnis unter `/run/credentials/`. Normale Konfigurationsdateien bleiben auf private Rechte beschränkt. Wenn eine ältere Version trotz erfolgreicher Einrichtung „Konfiguration ist nicht geschützt“ meldet, **Pi-einrichten.cmd** erneut ausführen. Die vorhandene Bring!-Konfiguration bleibt dabei erhalten.
 
-Danach [den Familienplaner im Heimnetz](http://homeserver.fritz.box:8796/#einkauf) öffnen. Neue Artikel und das Abhaken werden einzeln an Bring! gesendet. Beim Öffnen und während der sichtbaren Nutzung wird die Liste etwa alle 30 Sekunden neu gelesen. **Neu abrufen** fragt sofort ab. Ein Abruf umfasst die offenen und zuletzt gekauften Artikel. Der letzte erfolgreiche Stand bleibt auch nach einem Serverneustart verfügbar. Bei Ausfall wird dieser Stand als nicht aktuell gekennzeichnet; Änderungen bleiben gesperrt, bis wieder erfolgreich abgerufen wurde. Fehlgeschlagene Eingaben bleiben im Formular erhalten. Es gibt keine automatische Warteschlange, die später unerwartet Änderungen sendet.
+Danach [den Familienplaner im Heimnetz](https://homeserver.fritz.box/familienplaner/#einkauf) öffnen. Neue Artikel und das Abhaken werden einzeln an Bring! gesendet. Beim Öffnen und während der sichtbaren Nutzung wird die Liste etwa alle 30 Sekunden neu gelesen. **Neu abrufen** fragt sofort ab. Ein Abruf umfasst die offenen und zuletzt gekauften Artikel. Der letzte erfolgreiche Stand bleibt auch nach einem Serverneustart verfügbar. Bei Ausfall wird dieser Stand als nicht aktuell gekennzeichnet; Änderungen bleiben gesperrt, bis wieder erfolgreich abgerufen wurde. Fehlgeschlagene Eingaben bleiben im Formular erhalten. Es gibt keine automatische Warteschlange, die später unerwartet Änderungen sendet.
 
 Wenn eine Änderung gesendet, der anschließende Abruf aber fehlgeschlagen ist, zeigt die App diesen Unterschied an. Bestätigte Anfragen werden auf dem Server vermerkt, damit ein erneuter Sendeversuch keine bereits gekaufte Position wieder öffnet. Artikel werden über ihre UUID unterschieden, auch bei gleichem Namen.
 
@@ -60,19 +60,13 @@ Unter Windows funktioniert je nach Installation auch `py -3 server.py`. Im Brows
 
 ## Auf dem Raspberry Pi einrichten
 
-Den Quellordner auf den Pi kopieren oder das private Repository dort klonen. Auf Raspberry Pi OS mit systemd im Quellordner ausführen:
+Unter Windows **Pi-einrichten.cmd** ausführen. Das Skript installiert den Dienst und ergänzt im vorhandenen nginx-HTTPS-Server die Route `/familienplaner/`. Zertifikat, Tasktracker und Investmenttracker werden weiterverwendet. Bei einer fehlerhaften nginx-Konfiguration wird die vorherige Konfiguration wiederhergestellt; Sicherungen stehen unter `/var/backups/familienplaner/`.
 
-```sh
-sudo install -d -m 755 /opt/familienplaner/web
-sudo install -m 644 server.py bring_sync.py /opt/familienplaner/
-sudo install -m 644 web/index.html web/style.css web/app.js web/storage.js web/planning.js web/shopping.js web/favicon.svg web/favicon.ico web/apple-touch-icon.png web/icon-192.png web/icon-512.png web/manifest.webmanifest /opt/familienplaner/web/
-sudo install -m 644 pi/familienplaner.service /etc/systemd/system/familienplaner.service
-sudo systemctl daemon-reload
-sudo systemctl enable --now familienplaner.service
-systemctl status familienplaner.service
-```
+Für die manuelle Einrichtung den Quellordner auf den Pi kopieren und dort `sudo sh pi/install.sh .` ausführen (für die erstmalige Bring!-Einrichtung zusätzlich `1`). Voraussetzung ist die vorhandene nginx-Site `/etc/nginx/sites-available/tasktracker-https` samt aktiviertem HTTPS. Ein vorhandener Bring!-Zugang bleibt bei einem normalen Update erhalten.
 
-Im Heim-WLAN den Link `http://homeserver.local:8796/` an die Familie verteilen. Falls der Name auf einem Handy nicht aufgelöst wird, die LAN-IP des Pi einsetzen. Für den Zugriff unterwegs muss das VPN ins Heimnetz führen. Version 0.1 ist für ein vertrauenswürdiges Heimnetz vorgesehen. Jede Person mit Netzzugriff auf den Dienst kann Aufgaben und Profile bearbeiten. Die Profilwahl merkt sich nur den Namen auf dem jeweiligen Gerät. Am Router keine Portweiterleitung für diesen Dienst einrichten.
+Im Heim-WLAN [den Familienplaner über HTTPS](https://homeserver.fritz.box/familienplaner/) öffnen und diese Adresse auf dem Homebildschirm speichern. Das Zertifikat gilt für den Namen des Pi; keine beliebige IP-Adresse einsetzen. Auf weiteren Geräten muss die bereits für die anderen Tracker verwendete lokale Stammzertifizierungsstelle vertrauenswürdig sein. Es wird kein neuer privater Zertifikatsschlüssel auf den Rechner übertragen.
+
+Für den Zugriff unterwegs muss das VPN ins Heimnetz führen. Jede Person mit Netzzugriff auf den Dienst kann Aufgaben und Profile bearbeiten. Die Profilwahl merkt sich nur den Namen auf dem jeweiligen Gerät.
 
 ## Erste gemeinsame Aufgabe
 
@@ -82,6 +76,6 @@ Im Heim-WLAN den Link `http://homeserver.local:8796/` an die Familie verteilen. 
 
 ## Aktualisieren und Daten sichern
 
-Für ein Update die Programmdateien wie oben installieren und anschließend `sudo systemctl restart familienplaner` ausführen. Die Datenbank liegt separat in `/var/lib/familienplaner/plan.sqlite3`. Ins GitHub-Repository gehören Programmcode und Anleitung. Haushaltsdaten werden separat gesichert. Für eine einfache konsistente Kopie den Dienst kurz stoppen, die Datenbank auf ein zweites Gerät sichern und den Dienst wieder starten.
+Für ein Update **Pi-einrichten.cmd** erneut ausführen. Die Datenbank liegt separat in `/var/lib/familienplaner/plan.sqlite3`. Ins GitHub-Repository gehören Programmcode und Anleitung. Haushaltsdaten werden separat gesichert. Für eine einfache konsistente Kopie den Dienst kurz stoppen, die Datenbank auf ein zweites Gerät sichern und den Dienst wieder starten.
 
 Der nächste Meilenstein nach der Bring!-Live-Abnahme ist gemäß Second Brain Version 1.0: persönliche Zugänge, Startbildschirm-Verknüpfung, automatische Sicherung und Wiederherstellung sowie Abnahme des Pi-Familienbetriebs.
