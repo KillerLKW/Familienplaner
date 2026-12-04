@@ -1,5 +1,8 @@
 "use strict";
 const $ = id => document.getElementById(id);
+const P = FamilyPlanning;
+let weekStart = null;
+let weekView = location.hash === "#woche";
 const themes = ["blue", "green", "purple", "sand", "dark", "system"];
 const systemTheme = matchMedia("(prefers-color-scheme: dark)");
 let theme = "blue";
@@ -19,13 +22,17 @@ $("color-theme").onchange = event => {
 systemTheme.addEventListener("change", () => { if (theme === "system") applyTheme(); });
 applyTheme();
 function updateNavigation() {
-  const target = location.hash === "#household" ? "#household" : "#main-content";
+  const target = ["#household", "#woche"].includes(location.hash) ? location.hash : "#main-content";
   for (const link of document.querySelectorAll(".menu-link")) {
     if (link.hash === target) link.setAttribute("aria-current", "location");
     else link.removeAttribute("aria-current");
   }
 }
-addEventListener("hashchange", updateNavigation);
+addEventListener("hashchange", () => {
+  if (location.hash !== "#household") weekView = location.hash === "#woche";
+  updateNavigation();
+  if (day.date) render();
+});
 updateNavigation();
 let day = {members: [], tasks: [], date: ""};
 const localMode = document.documentElement.dataset.storage === "local";
@@ -77,7 +84,7 @@ async function api(path, body) {
 async function refresh() {
   const current = ++requestNumber;
   try {
-    const next = await api("day");
+    const next = await api("day" + (weekStart ? "?week=" + weekStart : ""));
     if (current !== requestNumber) return;
     const snapshot = JSON.stringify(next);
     if (snapshot !== lastSnapshot) {
@@ -123,6 +130,11 @@ function taskRow(task) {
   const copy = element("div", null, "task-copy");
   const owner = day.members.find(member => member.id === task.owner);
   copy.append(element("strong", task.title), element("small", owner?.name || "Unverteilt"));
+  if (task.due) {
+    const due = element("small", "Fällig: " + shortDate(task.due) + (task.routine_id ? " · wöchentlich" : ""),
+      !task.finished && task.due < day.date ? "overdue" : "");
+    copy.append(due);
+  }
   row.append(tick, copy);
   if (!task.finished && !owner) {
     const claim = element("button", "Übernehmen", "claim");
@@ -133,32 +145,49 @@ function taskRow(task) {
 }
 
 function render() {
+  if (!weekStart) weekStart = P.monday(day.date);
   const person = day.members.find(member => member.id === actor);
   if (!person) actor = null;
   $("profile").textContent = person ? person.name : "Profil wählen";
-  $("date").textContent = new Intl.DateTimeFormat("de-DE", {
+  $("heading").textContent = weekView ? "Unser Wochenplan" : "Unser Tagesplan";
+  document.title = (weekView ? "Wochenplan" : "Heute") + " · Familienplaner";
+  $("tasks-heading").textContent = weekView ? "Aufgaben der Woche" : "Aufgaben";
+  $("date").textContent = weekView ? shortDate(weekStart) + " – " + shortDate(P.addDays(weekStart, 6)) : new Intl.DateTimeFormat("de-DE", {
     weekday: "long", day: "numeric", month: "long"
   }).format(new Date(day.date + "T12:00:00"));
-  const active = day.tasks.filter(task => !task.finished);
-  const completed = day.tasks.length - active.length;
+  const scope = weekView ? P.weekTasks(day.tasks, weekStart) : P.todayTasks(day.tasks, day.date);
+  const active = scope.filter(task => !task.finished);
+  const completed = scope.length - active.length;
   $("metric-open").textContent = active.length;
   $("metric-free").textContent = active.filter(task => task.owner === null).length;
   $("metric-done").textContent = completed;
+  $("metric-done-label").textContent = weekView ? "In dieser Woche erledigt" : "Heute erledigt";
+  $("metric-done-hint").textContent = weekView ? "Für diese Woche geschafft" : "Für heute geschafft";
   $("summary").textContent = (active.length === 1 ? "1 offene Aufgabe" : active.length + " offene Aufgaben")
-    + " · " + completed + " heute erledigt";
+    + " · " + completed + (weekView ? " erledigt" : " heute erledigt");
   for (const button of document.querySelectorAll("[data-filter]")) {
     button.setAttribute("aria-pressed", String(button.dataset.filter === filter));
   }
-  const visible = day.tasks.filter(task =>
+  const visible = scope.filter(task =>
     filter === "all" || (filter === "mine" && actor !== null && task.owner === actor)
     || (filter === "free" && task.owner === null));
   const open = visible.filter(task => !task.finished);
   const done = visible.filter(task => task.finished);
-  $("open-tasks").replaceChildren(...open.map(taskRow));
+  $("open-tasks").hidden = weekView;
+  $("week-toolbar").hidden = !weekView;
+  $("week-days").hidden = !weekView;
+  $("open-tasks").replaceChildren(...open.sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999")).map(taskRow));
   $("done-tasks").replaceChildren(...done.map(taskRow));
-  $("done-section").hidden = done.length === 0;
+  $("done-section").hidden = weekView || done.length === 0;
   $("done-count").textContent = "Erledigt (" + done.length + ")";
-  $("empty").hidden = open.length > 0;
+  $("empty").hidden = weekView || open.length > 0;
+  for (const [id, tasks] of [["week-backlog", visible.filter(task => !task.finished && task.due && task.due < weekStart)],
+    ["week-undated", visible.filter(task => !task.due)]]) {
+    $(id).hidden = !weekView || tasks.length === 0;
+    $(id === "week-backlog" ? "backlog-heading" : "undated-heading").hidden = $(id).hidden;
+    $(id).replaceChildren(...tasks.map(taskRow));
+  }
+  if (weekView) renderWeek(visible);
   $("empty-title").textContent = filter === "mine" ? "Du hast keine offenen Aufgaben"
     : filter === "free" ? "Keine unverteilten Aufgaben" : "Keine offenen Aufgaben";
   $("empty-text").textContent = filter === "all" ? "Über „＋ Aufgabe“ könnt ihr etwas eintragen."
@@ -175,6 +204,41 @@ function render() {
   });
   $("people").replaceChildren(...(people.length ? people : [element("li", "Wer hilft im Haushalt mit?", "hint")]));
 }
+
+function shortDate(date) {
+  return new Intl.DateTimeFormat("de-DE", {day: "numeric", month: "short", year: "numeric"}).format(P.parse(date));
+}
+
+function renderWeek(tasks) {
+  $("week-range").textContent = shortDate(weekStart) + " – " + shortDate(P.addDays(weekStart, 6));
+  $("week-days").replaceChildren(...Array.from({length: 7}, (_, index) => {
+    const due = P.addDays(weekStart, index);
+    const section = element("section", null, "week-day" + (due === day.date ? " is-today" : ""));
+    const heading = element("h3", new Intl.DateTimeFormat("de-DE", {
+      weekday: "long", day: "numeric", month: "short"
+    }).format(P.parse(due)));
+    const add = element("button", "+ Aufgabe", "day-add");
+    add.setAttribute("aria-label", "Aufgabe für " + shortDate(due) + " hinzufügen");
+    add.onclick = () => openTask(due);
+    const top = element("div", null, "day-heading");
+    top.append(heading, add);
+    const list = element("ul", null, "tasks");
+    const items = tasks.filter(task => task.due === due);
+    list.append(...items.map(taskRow));
+    section.append(top, ...(items.length ? [list] : [element("p", "Keine Aufgaben", "day-empty")]));
+    return section;
+  }));
+}
+
+function moveWeek(offset) {
+  if (!day.date) return;
+  weekStart = offset === null ? P.monday(day.date) : P.addDays(weekStart, offset);
+  render();
+  refresh();
+}
+$("week-prev").onclick = () => moveWeek(-7);
+$("week-next").onclick = () => moveWeek(7);
+$("week-today").onclick = () => moveWeek(null);
 
 function openDialog(id) {
   const dialog = $(id);
@@ -239,7 +303,7 @@ for (const button of document.querySelectorAll(".cancel")) {
   button.onclick = () => button.closest("dialog").close();
 }
 
-$("new-task").onclick = () => {
+function openTask(due = "") {
   // getRandomValues is available over plain HTTP on the home network.
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6] & 15) | 64;
@@ -250,12 +314,36 @@ $("new-task").onclick = () => {
   $("owner").replaceChildren(new Option("Unverteilt", ""),
     ...day.members.map(member => new Option(member.name, member.id)));
   if (filter === "mine" && actor) $("owner").value = String(actor);
+  $("due").value = due;
+  updateRepeat();
   openDialog("task-dialog");
-};
+}
+$("new-task").onclick = () => openTask(weekView ? weekStart : "");
+function rotationOwners() {
+  const owner = Number($("owner").value) || null;
+  if (!owner) return [];
+  return $("rotate").checked ? [owner, ...day.members.filter(member => member.id !== owner).map(member => member.id)] : [owner];
+}
+function updateRepeat() {
+  const weekly = $("repeat").value === "weekly";
+  $("due").required = weekly;
+  $("due-optional").hidden = weekly;
+  $("rotate-field").hidden = !weekly;
+  $("rotate").disabled = !$("owner").value || day.members.length < 2;
+  if ($("rotate").disabled) $("rotate").checked = false;
+  $("rotation-note").hidden = !weekly;
+  $("rotation-note").textContent = $("rotate").checked ? "Reihenfolge: " + rotationOwners().map(id => day.members.find(member => member.id === id).name).join(" · ")
+    : $("rotate").disabled ? "Zum Wechseln mindestens zwei Personen anlegen und eine zuständige Person wählen."
+    : "Ohne Wechsel bleibt jede Woche dieselbe Person zuständig.";
+}
+$("repeat").onchange = updateRepeat;
+$("owner").onchange = updateRepeat;
+$("rotate").onchange = updateRepeat;
 $("task-form").onsubmit = event => {
   event.preventDefault();
   save(event.submitter, "tasks", {
-    id: taskId, title: $("title").value.trim(), owner: Number($("owner").value) || null
+    id: taskId, title: $("title").value.trim(), owner: Number($("owner").value) || null,
+    due: $("due").value || null, repeat: $("repeat").value, owners: rotationOwners()
   }, () => { $("task-dialog").close(); });
 };
 refresh();

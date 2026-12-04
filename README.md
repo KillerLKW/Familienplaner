@@ -1,6 +1,16 @@
-# Familienplaner 0.1
+# Familienplaner 0.2
 
-Ein gemeinsamer Tagesplan für das Heimnetz. Offene Aufgaben bleiben auch am nächsten Tag sichtbar. Abgehakte Aufgaben stehen bis zum Tageswechsel unter **Erledigt** und können dort wieder geöffnet werden. Der Tag richtet sich nach der Uhr des Servers.
+Ein Tages- und Wochenplan für den Haushalt. Offene Aufgaben bleiben auch am nächsten Tag sichtbar. Unter **Heute** stehen fällige, überfällige und Aufgaben ohne Termin. Heute abgehakte Aufgaben können unter **Erledigt** wieder geöffnet werden. Im Wochenplan bleiben erledigte Wochentermine auch später sichtbar. Der Tag richtet sich im Heimnetz nach der Uhr des Servers.
+
+## Wochenplan und Routinen
+
+Unter **Wochenplan** zwischen Wochen wechseln oder über **Diese Woche** zurückspringen. Jeder Tag hat eine Schaltfläche zum Anlegen einer Aufgabe mit vorausgewählter Fälligkeit. Überfällige und offene Aufgaben ohne Fälligkeit stehen unter den Wochentagen.
+
+Beim Anlegen einer Aufgabe ist **Fällig am** für einmalige Aufgaben optional. Für **Jede Woche** bestimmt das Datum den ersten Termin und den Wochentag. Mit **Zuständigkeit wöchentlich wechseln** wechseln sich die vorhandenen Haushaltsmitglieder ab, beginnend mit der ausgewählten Person. Die Reihenfolge steht im Formular; sie wird beim Anlegen festgehalten. Später hinzugefügte Personen verändern bestehende Rotationen nicht. Ohne Wechsel bleibt die ausgewählte Person zuständig; ohne Person bleibt die Routine unverteilt.
+
+Jede Woche hat einen eigenen Eintrag. Das Abhaken oder Wiederöffnen eines Termins verändert keinen anderen Termin. Fehlende Wochentermine werden beim Öffnen nachgeholt. Beim Abhaken ist mindestens der nächste Termin bereits vorhanden. Die Zuordnung richtet sich nach den Wochen seit dem ersten Termin, unabhängig davon, wann abgehakt wurde.
+
+Vorhandene Browserdaten und SQLite-Datenbanken aus 0.1 werden beim nächsten Laden bzw. Serverstart übernommen. Die Datenbankdatei bleibt am bisherigen Ort. Die Tests für den Browser laufen mit `node --test tests/storage.test.cjs`, die SQLite-Tests mit `python -m unittest discover -s tests -p test_server.py`.
 
 ## GitHub Pages
 
@@ -27,7 +37,7 @@ Den Quellordner auf den Pi kopieren oder das private Repository dort klonen. Auf
 ```sh
 sudo install -d -m 755 /opt/familienplaner/web
 sudo install -m 644 server.py /opt/familienplaner/server.py
-sudo install -m 644 web/index.html web/style.css web/app.js web/storage.js /opt/familienplaner/web/
+sudo install -m 644 web/index.html web/style.css web/app.js web/storage.js web/planning.js /opt/familienplaner/web/
 sudo install -m 644 pi/familienplaner.service /etc/systemd/system/familienplaner.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now familienplaner.service
@@ -46,4 +56,4 @@ Im Heim-WLAN den Link `http://homeserver.local:8796/` an die Familie verteilen. 
 
 Für ein Update die Programmdateien wie oben installieren und anschließend `sudo systemctl restart familienplaner` ausführen. Die Datenbank liegt separat in `/var/lib/familienplaner/plan.sqlite3`. Ins GitHub-Repository gehören Programmcode und Anleitung. Haushaltsdaten werden separat gesichert. Für eine einfache konsistente Kopie den Dienst kurz stoppen, die Datenbank auf ein zweites Gerät sichern und den Dienst wieder starten.
 
-Die Wochenplanung und die Anbindung an Bring! sind für spätere Versionen vorgesehen.
+Als nächster Meilenstein ist gemäß Second Brain die Bring!-Anbindung in Version 0.3 vorgesehen. Sie ist noch nicht enthalten.

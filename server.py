@@ -4,11 +4,11 @@ import argparse
 import json
 import sqlite3
 from contextlib import closing
-from datetime import date
+from datetime import date, timedelta
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs
 from uuid import UUID
 
 
@@ -17,6 +17,7 @@ ASSETS = {
     "/": ("index.html", "text/html"),
     "/app.js": ("app.js", "text/javascript"),
     "/storage.js": ("storage.js", "text/javascript"),
+    "/planning.js": ("planning.js", "text/javascript"),
     "/style.css": ("style.css", "text/css"),
 }
 SCHEMA = """
@@ -32,7 +33,47 @@ CREATE TABLE IF NOT EXISTS task (
     finished TEXT,
     revision INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS routine (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    first_due TEXT NOT NULL,
+    owners TEXT NOT NULL
+);
 """
+
+
+def initialize(db):
+    """Add scheduling fields without changing existing tasks or profiles."""
+    db.executescript(SCHEMA)
+    columns = {row[1] for row in db.execute("PRAGMA table_info(task)")}
+    for column in ("due", "routine_id"):
+        if column not in columns:
+            db.execute(f"ALTER TABLE task ADD COLUMN {column} TEXT")
+    db.commit()
+
+
+def iso_day(value):
+    if not isinstance(value, str) or date.fromisoformat(value).isoformat() != value:
+        raise ValueError("Ungültiges Datum")
+    return date.fromisoformat(value)
+
+
+def sync_routines(db, today, through):
+    for routine in db.execute("SELECT id,title,first_due,owners FROM routine").fetchall():
+        routine_id, title, first_due, owners_json = routine
+        owners = json.loads(owners_json)
+        due = iso_day(first_due)
+        end = max(due, through)
+        index = 0
+        while due <= end:
+            day = due.isoformat()
+            owner = owners[index % len(owners)] if owners else None
+            db.execute(
+                "INSERT OR IGNORE INTO task(id,title,owner,created,due,routine_id) VALUES (?,?,?,?,?,?)",
+                (routine_id + "@" + day, title, owner, today.isoformat(), day, routine_id),
+            )
+            due += timedelta(days=7)
+            index += 1
 
 
 def label(value, limit):
@@ -66,16 +107,24 @@ class Planner(BaseHTTPRequestHandler):
             return self.reply(200, (ROOT / "web" / name).read_bytes(), mime)
         if path != "/api/day":
             return self.reply(404, {"error": "Seite nicht gefunden."})
-        today = date.today().isoformat()
-        with closing(self.connect()) as db:
-            db.execute("BEGIN")
-            members = db.execute("SELECT id, name FROM member ORDER BY name").fetchall()
-            tasks = db.execute(
-                "SELECT * FROM task WHERE finished IS NULL OR finished = ? ORDER BY rowid",
-                (today,),
-            ).fetchall()
-        self.reply(200, {"date": today, "members": list(map(dict, members)),
-                         "tasks": list(map(dict, tasks))})
+        today = date.today()
+        try:
+            week = parse_qs(urlsplit(self.path).query).get("week", [None])[0]
+            start = iso_day(week) if week else today - timedelta(days=today.weekday())
+            with closing(self.connect()) as db, db:
+                db.execute("BEGIN IMMEDIATE")
+                sync_routines(db, today, max(today + timedelta(days=7), start + timedelta(days=6)))
+                members = db.execute("SELECT id, name FROM member ORDER BY name").fetchall()
+                tasks = db.execute("SELECT * FROM task ORDER BY rowid").fetchall()
+                routines = [dict(row) for row in db.execute("SELECT * FROM routine")]
+                for routine in routines:
+                    routine["owners"] = json.loads(routine["owners"])
+        except (ValueError, OverflowError):
+            return self.reply(400, {"error": "Bitte ein gültiges Datum auswählen."})
+        except sqlite3.OperationalError:
+            return self.reply(503, {"error": "Der Plan konnte gerade nicht geladen werden."})
+        self.reply(200, {"date": today.isoformat(), "members": list(map(dict, members)),
+                         "tasks": list(map(dict, tasks)), "routines": routines})
 
     def do_POST(self):
         if self.headers.get_content_type() != "application/json":
@@ -91,8 +140,9 @@ class Planner(BaseHTTPRequestHandler):
             if not isinstance(body, dict):
                 raise ValueError("Ungültige Anfrage.")
             with closing(self.connect()) as db, db:
+                db.execute("BEGIN IMMEDIATE")
                 status, result = self.change(db, body)
-        except (ValueError, KeyError, TypeError):
+        except (ValueError, KeyError, TypeError, OverflowError):
             return self.reply(400, {"error": "Bitte die Eingaben prüfen."})
         except sqlite3.IntegrityError:
             return self.reply(400, {"error": "Bitte eine vorhandene Person auswählen."})
@@ -108,13 +158,38 @@ class Planner(BaseHTTPRequestHandler):
             return 200, dict(member)
         if self.path not in ("/api/tasks", "/api/tasks/change"):
             return 404, {"error": "Unbekannte Aktion."}
-        task_id = str(UUID(str(body["id"])))
+        task_id = body["id"]
+        if not isinstance(task_id, str) or len(task_id) > 80:
+            raise ValueError("Ungültige Aufgabe")
         today = date.today().isoformat()
         if self.path == "/api/tasks":
-            db.execute(
-                "INSERT INTO task(id,title,owner,created) VALUES (?,?,?,?) ON CONFLICT(id) DO NOTHING",
-                (task_id, label(body["title"], 140), body.get("owner"), today),
-            )
+            task_id = str(UUID(task_id))
+            title = label(body["title"], 140)
+            owner = body.get("owner")
+            if owner is not None and (type(owner) is not int or not db.execute("SELECT 1 FROM member WHERE id=?", (owner,)).fetchone()):
+                raise ValueError("Ungültige Person")
+            due = body.get("due") or None
+            if due is not None:
+                iso_day(due)
+            if body.get("repeat", "none") not in ("none", "weekly"):
+                raise ValueError("Ungültige Wiederholung")
+            if body.get("repeat") == "weekly":
+                if due is None:
+                    raise ValueError("Fälligkeit fehlt")
+                owners = body.get("owners", [] if owner is None else [owner])
+                member_ids = {row[0] for row in db.execute("SELECT id FROM member")}
+                if (not isinstance(owners, list) or not all(type(item) is int for item in owners)
+                        or len(set(owners)) != len(owners) or not set(owners) <= member_ids
+                        or (owners[0] if owners else None) != owner):
+                    raise ValueError("Ungültige Rotation")
+                db.execute("INSERT OR IGNORE INTO routine(id,title,first_due,owners) VALUES (?,?,?,?)",
+                           (task_id, title, due, json.dumps(owners)))
+                sync_routines(db, date.today(), date.today() + timedelta(days=7))
+            else:
+                db.execute(
+                    "INSERT INTO task(id,title,owner,created,due) VALUES (?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
+                    (task_id, title, owner, today, due),
+                )
             return 200, {"id": task_id}
         action = body["action"]
         if action == "claim":
@@ -129,6 +204,9 @@ class Planner(BaseHTTPRequestHandler):
             raise ValueError("Unbekannte Aktion")
         if db.execute(update, (value, task_id, body["revision"])).rowcount == 0:
             return HTTPStatus.CONFLICT, {"error": "Die Aufgabe wurde inzwischen geändert. Der Plan wird aktualisiert."}
+        task = db.execute("SELECT due,routine_id FROM task WHERE id=?", (task_id,)).fetchone()
+        if task["routine_id"]:
+            sync_routines(db, date.today(), max(date.today() + timedelta(days=7), iso_day(task["due"]) + timedelta(days=7)))
         return 200, {"id": task_id}
 
 
@@ -140,7 +218,7 @@ def main():
     args = parser.parse_args()
     args.db.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(args.db)) as db:
-        db.executescript(SCHEMA)
+        initialize(db)
     with ThreadingHTTPServer((args.host, args.port), Planner) as server:
         server.database = args.db
         print(f"Familienplaner auf http://{args.host}:{server.server_port}", flush=True)

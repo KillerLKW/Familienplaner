@@ -8,6 +8,7 @@
   <title>Heute · Familienplaner</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./style.css">
+  <script defer src="./planning.js"></script>
   <script defer src="./storage.js"></script>
   <script defer src="./app.js"></script>
 </head>
@@ -21,6 +22,7 @@
     <nav class="sidebar" aria-label="Hauptnavigation">
       <div class="menu-content"><p class="menu-title">Familienalltag</p>
         <a class="menu-link" href="#main-content">Heute</a>
+        <a class="menu-link" href="#woche">Wochenplan</a>
         <a class="menu-link" href="#household">Unser Haushalt</a>
       </div>
       <div class="appearance"><label for="color-theme">Darstellung</label><select id="color-theme"><option value="blue">Blau</option><option value="green">Grün</option><option value="purple">Violett</option><option value="sand">Sand</option><option value="dark">Dunkel</option><option value="system">Systemeinstellung</option></select></div>
@@ -34,7 +36,7 @@
     <section class="metrics" aria-label="Tagesübersicht">
       <div class="metric"><span>Offene Aufgaben</span><strong id="metric-open">–</strong><small>Gemeinsam im Blick</small></div>
       <div class="metric"><span>Unverteilt</span><strong id="metric-free">–</strong><small>Noch zu übernehmen</small></div>
-      <div class="metric"><span>Heute erledigt</span><strong id="metric-done">–</strong><small>Für heute geschafft</small></div>
+      <div class="metric"><span id="metric-done-label">Heute erledigt</span><strong id="metric-done">–</strong><small id="metric-done-hint">Für heute geschafft</small></div>
     </section>
     <div class="layout">
       <section class="board" aria-labelledby="tasks-heading">
@@ -44,6 +46,10 @@
           <button data-filter="mine" aria-pressed="false">Meine</button>
           <button data-filter="free" aria-pressed="false">Unverteilt</button>
         </div>
+        <div class="week-toolbar" id="week-toolbar" hidden><div class="week-navigation"><button id="week-prev" class="secondary" aria-label="Vorherige Woche">Vorige Woche</button><button id="week-today" class="secondary">Diese Woche</button><button id="week-next" class="secondary" aria-label="Nächste Woche">Nächste Woche</button></div><p id="week-range"></p></div>
+        <div id="week-days" class="week-days" hidden></div>
+        <div id="backlog-heading" class="subheading" hidden>Überfällig</div><ul id="week-backlog" class="tasks" hidden></ul>
+        <div id="undated-heading" class="subheading" hidden>Ohne Fälligkeit</div><ul id="week-undated" class="tasks" hidden></ul>
         <ul class="tasks" id="open-tasks"></ul>
         <div id="empty" class="empty" hidden><span class="list-icon" aria-hidden="true">☷</span><strong id="empty-title"></strong><p id="empty-text"></p></div>
         <details id="done-section" hidden><summary id="done-count"></summary><ul class="tasks" id="done-tasks"></ul></details>
@@ -56,6 +62,10 @@
     <h2 id="task-heading">Aufgabe hinzufügen</h2>
     <label>Was ist zu tun?<input id="title" maxlength="140" required placeholder="z. B. Altglas wegbringen"></label>
     <label>Zuständig<select id="owner"></select></label>
+    <label>Fällig am <span id="due-optional" class="optional">(optional)</span><input id="due" type="date"></label>
+    <label>Wiederholung<select id="repeat"><option value="none">Einmalig</option><option value="weekly">Jede Woche</option></select></label>
+    <label class="check-label" id="rotate-field" hidden><input id="rotate" type="checkbox">Zuständigkeit wöchentlich wechseln</label>
+    <p id="rotation-note" class="field-note" hidden></p>
     <div class="actions"><button type="button" class="cancel">Abbrechen</button><button class="primary">Hinzufügen</button></div>
   </form></dialog>
   <dialog id="person-dialog" aria-labelledby="person-heading"><form id="person-form">
