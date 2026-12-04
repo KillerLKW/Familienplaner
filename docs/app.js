@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id);
 const P = FamilyPlanning;
 let weekStart = null;
 let weekView = location.hash === "#woche";
+let shoppingView = location.hash === "#einkauf";
 const themes = ["blue", "green", "purple", "sand", "dark", "system"];
 const systemTheme = matchMedia("(prefers-color-scheme: dark)");
 let theme = "blue";
@@ -22,20 +23,23 @@ $("color-theme").onchange = event => {
 systemTheme.addEventListener("change", () => { if (theme === "system") applyTheme(); });
 applyTheme();
 function updateNavigation() {
-  const target = ["#household", "#woche"].includes(location.hash) ? location.hash : "#main-content";
+  const target = ["#household", "#woche", "#einkauf"].includes(location.hash) ? location.hash : "#main-content";
   for (const link of document.querySelectorAll(".menu-link")) {
     if (link.hash === target) link.setAttribute("aria-current", "location");
     else link.removeAttribute("aria-current");
   }
 }
 addEventListener("hashchange", () => {
+  shoppingView = location.hash === "#einkauf";
   if (location.hash !== "#household") weekView = location.hash === "#woche";
   updateNavigation();
+  applyView();
   if (day.date) render();
 });
 updateNavigation();
 let day = {members: [], tasks: [], date: ""};
 const localMode = document.documentElement.dataset.storage === "local";
+FamilyShopping.init(localMode);
 $("storage-note").hidden = !localMode;
 let actor = null;
 try { actor = Number(localStorage.getItem("family.member")) || null; } catch {}
@@ -203,6 +207,22 @@ function render() {
     return row;
   });
   $("people").replaceChildren(...(people.length ? people : [element("li", "Wer hilft im Haushalt mit?", "hint")]));
+  applyView();
+}
+
+function applyView() {
+  $("task-metrics").hidden = shoppingView;
+  $("task-layout").hidden = shoppingView;
+  $("shopping-view").hidden = !shoppingView;
+  $("new-task").hidden = shoppingView;
+  $("storage-note").hidden = shoppingView || !localMode;
+  FamilyShopping.setActive(shoppingView);
+  if (shoppingView) {
+    $("heading").textContent = "Einkaufsliste";
+    $("date").textContent = "Bring!";
+    $("summary").textContent = localMode ? "Bring! im Heimnetz verbinden" : "Gemeinsam einkaufen";
+    document.title = "Einkauf · Familienplaner";
+  }
 }
 
 function shortDate(date) {
@@ -346,6 +366,7 @@ $("task-form").onsubmit = event => {
     due: $("due").value || null, repeat: $("repeat").value, owners: rotationOwners()
   }, () => { $("task-dialog").close(); });
 };
+applyView();
 refresh();
 setInterval(() => { if (!document.hidden) refresh(); }, 4000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });

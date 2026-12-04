@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import sqlite3
 from contextlib import closing
 from datetime import date, timedelta
@@ -10,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
 from uuid import UUID
+from bring_sync import BringService, BringError, load_config
 
 
 ROOT = Path(__file__).resolve().parent
@@ -18,6 +20,7 @@ ASSETS = {
     "/app.js": ("app.js", "text/javascript"),
     "/storage.js": ("storage.js", "text/javascript"),
     "/planning.js": ("planning.js", "text/javascript"),
+    "/shopping.js": ("shopping.js", "text/javascript"),
     "/style.css": ("style.css", "text/css"),
 }
 SCHEMA = """
@@ -105,6 +108,9 @@ class Planner(BaseHTTPRequestHandler):
         if path in ASSETS:
             name, mime = ASSETS[path]
             return self.reply(200, (ROOT / "web" / name).read_bytes(), mime)
+        if path == "/api/shopping":
+            force = parse_qs(urlsplit(self.path).query).get("refresh") == ["1"]
+            return self.reply(200, self.server.shopping.snapshot(force=force))
         if path != "/api/day":
             return self.reply(404, {"error": "Seite nicht gefunden."})
         today = date.today()
@@ -139,6 +145,9 @@ class Planner(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(size))
             if not isinstance(body, dict):
                 raise ValueError("Ungültige Anfrage.")
+            if self.path == "/api/shopping/change":
+                status, result = self.server.shopping.change(body)
+                return self.reply(status, result)
             with closing(self.connect()) as db, db:
                 db.execute("BEGIN IMMEDIATE")
                 status, result = self.change(db, body)
@@ -215,14 +224,28 @@ def main():
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8796)
     parser.add_argument("--db", type=Path, default=ROOT / "data" / "plan.sqlite3")
+    parser.add_argument("--bring-config", type=Path, help="Geschützte Bring!-Konfiguration (nur auf dem Server)")
     args = parser.parse_args()
     args.db.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(args.db)) as db:
         initialize(db)
-    with ThreadingHTTPServer((args.host, args.port), Planner) as server:
-        server.database = args.db
-        print(f"Familienplaner auf http://{args.host}:{server.server_port}", flush=True)
-        server.serve_forever()
+    config_path = args.bring_config
+    if config_path is None and os.environ.get("CREDENTIALS_DIRECTORY"):
+        config_path = Path(os.environ["CREDENTIALS_DIRECTORY"]) / "bring.json"
+    config, setup_error = None, None
+    try:
+        config = load_config(config_path)
+    except BringError as error:
+        setup_error = str(error)
+    shopping = BringService(args.db, config, setup_error=setup_error)
+    try:
+        with ThreadingHTTPServer((args.host, args.port), Planner) as server:
+            server.database = args.db
+            server.shopping = shopping
+            print(f"Familienplaner auf http://{args.host}:{server.server_port}", flush=True)
+            server.serve_forever()
+    finally:
+        shopping.close()
 
 
 if __name__ == "__main__":

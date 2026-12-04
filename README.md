@@ -1,4 +1,4 @@
-# Familienplaner 0.2
+# Familienplaner 0.3 · Bring!-Anbindung vorbereitet
 
 Ein Tages- und Wochenplan für den Haushalt. Offene Aufgaben bleiben auch am nächsten Tag sichtbar. Unter **Heute** stehen fällige, überfällige und Aufgaben ohne Termin. Heute abgehakte Aufgaben können unter **Erledigt** wieder geöffnet werden. Im Wochenplan bleiben erledigte Wochentermine auch später sichtbar. Der Tag richtet sich im Heimnetz nach der Uhr des Servers.
 
@@ -18,7 +18,29 @@ Die [Website auf GitHub Pages](https://killerlkw.github.io/Familienplaner/) verw
 
 Die Darstellung übernimmt Farben, Schrift, Navigation, Karten und Dialoge von TaskTracker und Investment Tracker. Unter **Darstellung** stehen Blau, Grün, Violett, Sand, Dunkel und die Systemeinstellung zur Wahl.
 
+Der Bereich **Einkauf** erklärt auf GitHub die Einrichtung im Heimnetz. Die statische GitHub-Seite meldet sich nicht bei Bring! an. Die Live-Einkaufsliste wird im Familienplaner auf dem Pi genutzt.
+
 Nach Änderungen an `web/` mit `python tools/build_pages.py` die statische Ausgabe in `docs/` aktualisieren und mit veröffentlichen. GitHub Pages verwendet den Branch `main` und den Ordner `/docs`. Zum lokalen Prüfen: `python -m http.server 8797 --directory docs`, dann `http://127.0.0.1:8797/` öffnen. Speichertests: `node --test tests/storage.test.cjs`.
+
+## Bring! auf dem Pi verbinden
+
+Die Integration verwendet die [inoffizielle Python-Bibliothek bring-api](https://miaucl.github.io/bring-api/reference/) in der festgelegten Version 1.1.2. Dafür wird Python 3.11 oder neuer benötigt; Tages- und Wochenplan funktionieren weiterhin ohne dieses optionale Paket. Die bestehende Liste wird verbunden. Es wird keine neue Bring!-Liste angelegt.
+
+Auf Windows **Bring-einrichten.cmd** ausführen. Der Updater verwendet wie die vorhandenen Tracker `ludwig@homeserver.fritz.box`. Die normale SSH-Anmeldung und gegebenenfalls das sudo-Passwort werden im Terminal eingegeben. Danach fragt die Einrichtung direkt auf dem Pi die Bring!-Anmeldung und die Nummer der vorhandenen Liste ab. Das Passwort wird verdeckt eingegeben. Es gehört nicht in den Chat oder in Shell-Argumente.
+
+Eine andere Adresse lässt sich mit `./Pi-einrichten.ps1 -Bring -Server homeserver.local -PiUser ludwig` angeben. Ohne Bring!-Einrichtung genügt **Pi-einrichten.cmd**. `./Pi-einrichten.ps1 -Check` prüft nur die SSH-Verbindung und Python-Version.
+
+Vor einem Update sichert das Skript eine vorhandene SQLite-Datenbank konsistent nach `/var/lib/familienplaner/plan.before-update-*.sqlite3`. Programmdateien stehen unter `/opt/familienplaner/`. Die Bring!-Bibliothek erhält eine eigene Umgebung unter `/opt/familienplaner/.venv-bring/`. Auf Raspberry Pi OS muss bei Bedarf vorher `sudo apt install python3-venv` ausgeführt werden.
+
+Zugangsdaten stehen ausschließlich in `/etc/familienplaner/bring.json` mit Dateirechten 600. systemd übergibt die Datei über `LoadCredential` an den Dienst. Die Datei enthält `email`, `password`, `list_uuid` und `list_name`; weder Browser noch GitHub bekommen diese Werte. Bestehende Konfigurationen werden vom Einrichtungshelfer nicht überschrieben. Nach einer Änderung der Konfiguration den Dienst neu starten.
+
+Danach [den Familienplaner im Heimnetz](http://homeserver.fritz.box:8796/#einkauf) öffnen. Neue Artikel und das Abhaken werden einzeln an Bring! gesendet. Beim Öffnen und während der sichtbaren Nutzung wird die Liste etwa alle 30 Sekunden neu gelesen. **Neu abrufen** fragt sofort ab. Ein Abruf umfasst die offenen und zuletzt gekauften Artikel. Der letzte erfolgreiche Stand bleibt auch nach einem Serverneustart verfügbar. Bei Ausfall wird dieser Stand als nicht aktuell gekennzeichnet; Änderungen bleiben gesperrt, bis wieder erfolgreich abgerufen wurde. Fehlgeschlagene Eingaben bleiben im Formular erhalten. Es gibt keine automatische Warteschlange, die später unerwartet Änderungen sendet.
+
+Wenn eine Änderung gesendet, der anschließende Abruf aber fehlgeschlagen ist, zeigt die App diesen Unterschied an. Bestätigte Anfragen werden auf dem Server vermerkt, damit ein erneuter Sendeversuch keine bereits gekaufte Position wieder öffnet. Artikel werden über ihre UUID unterschieden, auch bei gleichem Namen.
+
+**Live-Abnahme noch offen:** Mit dem eigenen Bring!-Konto einen eindeutig benannten Testartikel im Planer hinzufügen, in Bring! prüfen und dort abhaken; nach **Neu abrufen** muss er im Planer unter **Zuletzt gekauft** erscheinen. Anschließend den Gegenweg (in Bring! hinzufügen, im Planer abhaken) prüfen. Erst danach gilt die Bring!-Anbindung für den Familienbetrieb als abgenommen. Automatisierte Tests verwenden ausschließlich simulierte Antworten und keine echten Zugangsdaten.
+
+Tests mit installiertem optionalem Paket: `python -m unittest discover -s tests -p 'test_*.py'`. Für lokale Browserprüfungen gibt es `python tests/serve_bring_preview.py`; die dortigen QA-Schaltflächen und Testdaten sind nicht Bestandteil des installierten Dienstes.
 
 ## Auf dem Rechner ausprobieren
 
@@ -36,8 +58,8 @@ Den Quellordner auf den Pi kopieren oder das private Repository dort klonen. Auf
 
 ```sh
 sudo install -d -m 755 /opt/familienplaner/web
-sudo install -m 644 server.py /opt/familienplaner/server.py
-sudo install -m 644 web/index.html web/style.css web/app.js web/storage.js web/planning.js /opt/familienplaner/web/
+sudo install -m 644 server.py bring_sync.py /opt/familienplaner/
+sudo install -m 644 web/index.html web/style.css web/app.js web/storage.js web/planning.js web/shopping.js /opt/familienplaner/web/
 sudo install -m 644 pi/familienplaner.service /etc/systemd/system/familienplaner.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now familienplaner.service
@@ -56,4 +78,4 @@ Im Heim-WLAN den Link `http://homeserver.local:8796/` an die Familie verteilen. 
 
 Für ein Update die Programmdateien wie oben installieren und anschließend `sudo systemctl restart familienplaner` ausführen. Die Datenbank liegt separat in `/var/lib/familienplaner/plan.sqlite3`. Ins GitHub-Repository gehören Programmcode und Anleitung. Haushaltsdaten werden separat gesichert. Für eine einfache konsistente Kopie den Dienst kurz stoppen, die Datenbank auf ein zweites Gerät sichern und den Dienst wieder starten.
 
-Als nächster Meilenstein ist gemäß Second Brain die Bring!-Anbindung in Version 0.3 vorgesehen. Sie ist noch nicht enthalten.
+Der nächste Meilenstein nach der Bring!-Live-Abnahme ist gemäß Second Brain Version 1.0: persönliche Zugänge, Startbildschirm-Verknüpfung, automatische Sicherung und Wiederherstellung sowie Abnahme des Pi-Familienbetriebs.

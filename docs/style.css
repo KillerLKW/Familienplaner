@@ -155,3 +155,14 @@ select { appearance: none; padding-right: 36px; background-image: linear-gradien
   .hint { padding-inline: 16px; }
   dialog { padding: 20px; }
 }
+.shopping { max-width: 1000px; }
+.shopping .section-head { align-items: flex-start; flex-wrap: wrap; }
+.shopping .section-head p { margin: 8px 0 0; }
+.shopping-notice { margin: 20px 24px; padding: 14px 16px; background: var(--surface-soft); border: 1px solid var(--border); border-radius: 10px; font-size: .875rem; }
+.shopping-error { color: var(--danger); background: var(--danger-bg); }
+.shopping-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 12px; padding: 20px 24px; border-bottom: 1px solid var(--border); }
+.shopping-form label { margin: 0; }
+.shopping-form button { min-height: 46px; }
+.shopping-footer { padding: 18px 24px; border-top: 1px solid var(--border); }
+.external-link { display: inline-flex; align-items: center; min-height: 44px; padding: 10px 0; color: var(--accent); font-size: .875rem; font-weight: 600; }
+@media (max-width: 650px) { .shopping-form { grid-template-columns: minmax(0, 1fr); padding: 16px; } .shopping-notice { margin-inline: 16px; } }
