@@ -220,7 +220,7 @@ function applyView() {
   if (shoppingView) {
     $("heading").textContent = "Einkaufsliste";
     $("date").textContent = "Bring!";
-    $("summary").textContent = localMode ? "Bring! im Heimnetz verbinden" : "Gemeinsam einkaufen";
+    $("summary").textContent = localMode ? "Einkaufsliste im Heimnetz öffnen" : "Gemeinsam einkaufen";
     document.title = "Einkauf · Familienplaner";
   }
 }

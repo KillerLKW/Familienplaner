@@ -163,6 +163,7 @@ select { appearance: none; padding-right: 36px; background-image: linear-gradien
 .shopping-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 12px; padding: 20px 24px; border-bottom: 1px solid var(--border); }
 .shopping-form label { margin: 0; }
 .shopping-form button { min-height: 46px; }
-.shopping-footer { padding: 18px 24px; border-top: 1px solid var(--border); }
+.shopping-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 18px 24px; border-top: 1px solid var(--border); }
+.home-link { min-height: 44px; padding: 10px 16px; border-radius: 10px; text-decoration: none; font-size: .875rem; font-weight: 600; }
 .external-link { display: inline-flex; align-items: center; min-height: 44px; padding: 10px 0; color: var(--accent); font-size: .875rem; font-weight: 600; }
 @media (max-width: 650px) { .shopping-form { grid-template-columns: minmax(0, 1fr); padding: 16px; } .shopping-notice { margin-inline: 16px; } }

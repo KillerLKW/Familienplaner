@@ -32,9 +32,10 @@ globalThis.FamilyShopping = (() => {
       ? "Bring! wird über den Familienplaner im Heimnetz verbunden. Diese GitHub-Seite hat keine Verbindung zu deiner Bring!-Liste."
       : "Die Bring!-Verbindung ist auf deinem Heimserver noch nicht eingerichtet.";
     $("shopping-refresh").hidden = local;
+    $("shopping-pi").hidden = !local;
     $("shopping-sync").textContent = snapshot.fetched_at
       ? "Letzter Abruf: " + new Intl.DateTimeFormat("de-DE", {dateStyle:"short", timeStyle:"short"}).format(new Date(snapshot.fetched_at)) + (snapshot.stale ? " · nicht aktuell" : " · aktuell")
-      : configured ? "Noch kein erfolgreicher Abruf" : "Noch nicht verbunden";
+      : configured ? "Noch kein erfolgreicher Abruf" : local ? "GitHub-Version · Bring! auf dem Pi nutzen" : "Noch nicht verbunden";
     const message = writeError || snapshot.error || "";
     $("shopping-error").hidden = !message;
     $("shopping-error").textContent = message;

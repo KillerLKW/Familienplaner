@@ -14,11 +14,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Familienplaner">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="./style.css?v=0.3">
-  <script defer src="./planning.js?v=0.3"></script>
-  <script defer src="./storage.js?v=0.3"></script>
-  <script defer src="./shopping.js?v=0.3"></script>
-  <script defer src="./app.js?v=0.3"></script>
+  <link rel="stylesheet" href="./style.css?v=0.3.1">
+  <script defer src="./planning.js?v=0.3.1"></script>
+  <script defer src="./storage.js?v=0.3.1"></script>
+  <script defer src="./shopping.js?v=0.3.1"></script>
+  <script defer src="./app.js?v=0.3.1"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Zum Tagesplan</a>
@@ -77,7 +77,7 @@
       <ul id="shopping-items" class="tasks"></ul>
       <p id="shopping-empty" class="empty field-note" hidden>Keine offenen Einkäufe.</p>
       <details id="shopping-recent-section" hidden><summary>Zuletzt gekauft</summary><ul id="shopping-recent" class="tasks"></ul></details>
-      <div class="shopping-footer"><a href="https://web.getbring.com/" target="_blank" rel="noopener noreferrer" class="external-link">Bring! öffnen</a></div>
+      <div class="shopping-footer"><a id="shopping-pi" href="http://homeserver.fritz.box:8796/#einkauf" class="primary home-link" hidden>Familienplaner im Heimnetz öffnen</a><a href="https://web.getbring.com/" target="_blank" rel="noopener noreferrer" class="external-link">Bring! öffnen</a></div>
     </section>
   </main>
   </div>

@@ -18,7 +18,7 @@ Die [Website auf GitHub Pages](https://killerlkw.github.io/Familienplaner/) verw
 
 Die Darstellung übernimmt Farben, Schrift, Navigation, Karten und Dialoge von TaskTracker und Investment Tracker. Unter **Darstellung** stehen Blau, Grün, Violett, Sand, Dunkel und die Systemeinstellung zur Wahl.
 
-Der Bereich **Einkauf** erklärt auf GitHub die Einrichtung im Heimnetz. Die statische GitHub-Seite meldet sich nicht bei Bring! an. Die Live-Einkaufsliste wird im Familienplaner auf dem Pi genutzt.
+Der Bereich **Einkauf** kennzeichnet auf GitHub die gerätelokale Version und bietet **Familienplaner im Heimnetz öffnen** als direkten Wechsel zur Pi-Version an. Die statische GitHub-Seite meldet sich nicht bei Bring! an. Die Live-Einkaufsliste wird im Familienplaner auf dem Pi genutzt. Eine von GitHub installierte Homebildschirm-App öffnet weiterhin GitHub; für den gemeinsamen Familienbetrieb die Pi-Adresse verwenden.
 
 Das Haus-mit-Haken-Logo wird auch als Website- und Homebildschirm-Icon verwendet. Dafür sind ein Apple-Touch-Icon, Android-Icons und ein Web-App-Manifest hinterlegt. Bereits vorhandene Verknüpfungen können zunächst ein zwischengespeichertes Icon behalten. Die Icon-Dateien lassen sich bei einer Logoänderung mit `python tools/build_icons.py` neu erzeugen (Pillow nur für diesen Entwicklungsschritt erforderlich).
 
