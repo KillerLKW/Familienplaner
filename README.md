@@ -42,6 +42,8 @@ Danach [den Familienplaner im Heimnetz](http://homeserver.fritz.box:8796/#einkau
 
 Wenn eine Änderung gesendet, der anschließende Abruf aber fehlgeschlagen ist, zeigt die App diesen Unterschied an. Bestätigte Anfragen werden auf dem Server vermerkt, damit ein erneuter Sendeversuch keine bereits gekaufte Position wieder öffnet. Artikel werden über ihre UUID unterschieden, auch bei gleichem Namen.
 
+Bring! kann einen erneut hinzugefügten Artikel mit derselben UUID gleichzeitig als offen und als zuletzt gekauft melden. In diesem Fall gilt er im Planer als offen; das Abhaken wird weiterhin an Bring! gesendet. Gleiche UUIDs werden innerhalb einer Liste nur einmal angezeigt.
+
 **Live-Abnahme noch offen:** Mit dem eigenen Bring!-Konto einen eindeutig benannten Testartikel im Planer hinzufügen, in Bring! prüfen und dort abhaken; nach **Neu abrufen** muss er im Planer unter **Zuletzt gekauft** erscheinen. Anschließend den Gegenweg (in Bring! hinzufügen, im Planer abhaken) prüfen. Erst danach gilt die Bring!-Anbindung für den Familienbetrieb als abgenommen. Automatisierte Tests verwenden ausschließlich simulierte Antworten und keine echten Zugangsdaten.
 
 Tests mit installiertem optionalem Paket: `python -m unittest discover -s tests -p 'test_*.py'`. Für lokale Browserprüfungen gibt es `python tests/serve_bring_preview.py`; die dortigen QA-Schaltflächen und Testdaten sind nicht Bestandteil des installierten Dienstes.

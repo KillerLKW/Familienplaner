@@ -160,11 +160,18 @@ class BringService:
             if not isinstance(data.get(group), list):
                 raise ValueError()
             result[group] = []
+            seen = set()
             for item in data[group]:
                 item_id = str(UUID(item["id"]))
                 if not isinstance(item["name"], str) or not item["name"].strip() or not isinstance(item["spec"], str):
                     raise ValueError()
-                result[group].append({"id": item_id, "name": item["name"], "spec": item["spec"]})
+                if item_id not in seen:
+                    result[group].append({"id": item_id, "name": item["name"], "spec": item["spec"]})
+                    seen.add(item_id)
+        # Bring! may return an article in both groups after it was re-added from
+        # the recent list. Its presence in the purchase list takes precedence.
+        open_ids = {item["id"] for item in result["items"]}
+        result["recent"] = [item for item in result["recent"] if item["id"] not in open_ids]
         return result
 
     def _read(self):
@@ -231,10 +238,11 @@ class BringService:
             # Fetch immediately before writing, so stale screens cannot complete another item.
             if not self._read():
                 return 503, {"ok": False, "error": "Änderung nicht gesendet. Bitte die Liste erneut abrufen.", "shopping": self._snapshot()}
-            existing = next((row for row in self.cache["items"] + self.cache["recent"] if row["id"] == item_id), None)
+            open_item = next((row for row in self.cache["items"] if row["id"] == item_id), None)
+            existing = open_item or next((row for row in self.cache["recent"] if row["id"] == item_id), None)
             if action == "complete" and existing is None:
                 return 409, {"ok": False, "error": "Dieser Artikel ist nicht mehr in der Liste. Der aktuelle Stand wird angezeigt.", "shopping": self._snapshot()}
-            already_applied = existing is not None if action == "add" else existing in self.cache["recent"]
+            already_applied = existing is not None if action == "add" else open_item is None
             try:
                 if not already_applied:
                     self.adapter.call(action, item if action == "add" else existing)

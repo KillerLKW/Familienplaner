@@ -187,6 +187,22 @@ class BringServiceTests(unittest.TestCase):
         self.service.change({"action": "complete", "id": ITEM, "request_id": other})
         self.assertEqual(self.service.snapshot()["items"][0]["id"], other)
 
+    def test_readded_recent_article_is_still_completed_when_open(self):
+        item = {"id": ITEM, "name": "Milch", "spec": "2 Liter"}
+        self.adapter.data = {"items": [copy.deepcopy(item)], "recent": [copy.deepcopy(item)]}
+        before = self.service.snapshot()
+        self.assertEqual(before["recent"], [])
+        status, response = self.service.change({"action": "complete", "id": ITEM, "request_id": REQUEST})
+        self.assertEqual(status, 200)
+        self.assertEqual(response["shopping"]["items"], [])
+        self.assertEqual(response["shopping"]["recent"], [item])
+        self.assertEqual(len([action for action, _ in self.adapter.calls if action == "complete"]), 1)
+
+    def test_duplicate_upstream_rows_are_shown_once(self):
+        item = {"id": ITEM, "name": "Milch", "spec": ""}
+        self.adapter.data = {"items": [item, item], "recent": []}
+        self.assertEqual(self.service.snapshot()["items"], [item])
+
     def test_cache_of_another_list_is_never_returned(self):
         self.add()
         other_config = {**CONFIG, "list_uuid": "88888888-8888-4888-8888-888888888888"}

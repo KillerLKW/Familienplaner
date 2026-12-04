@@ -26,17 +26,24 @@ foreach ($directory in $groups.Keys) {
     }
 }
 $stage = '.familienplaner-upload-' + [guid]::NewGuid().ToString('N')
-& ssh.exe @sshOptions $target "umask 077; mkdir -p -- $stage/web $stage/pi $stage/tools"
-if ($LASTEXITCODE -ne 0) { throw 'Uploadordner konnte nicht angelegt werden.' }
-foreach ($directory in $groups.Keys) {
-    $files = @($groups[$directory] | ForEach-Object {
-        $relative = if ($directory) { "$directory/$_" } else { $_ }
-        Join-Path $PSScriptRoot $relative
-    })
-    & scp.exe @sshOptions @files "${target}:$stage/$directory/"
-    if ($LASTEXITCODE -ne 0) { throw "Upload fehlgeschlagen: $directory" }
-}
+$package = Join-Path ([IO.Path]::GetTempPath()) "$stage.zip"
 $enableBring = if ($Bring) { '1' } else { '0' }
-& ssh.exe @sshOptions -t $target "tr -d '\r' < $stage/pi/install.sh > $stage/pi/setup.sh && sudo sh $stage/pi/setup.sh $stage $enableBring"
-if ($LASTEXITCODE -ne 0) { throw 'Die Einrichtung wurde nicht abgeschlossen. Bitte die Meldung auf dem Pi prüfen.' }
+try {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $archive = [IO.Compression.ZipFile]::Open($package, [IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($directory in $groups.Keys) {
+            foreach ($name in $groups[$directory]) {
+                $relative = if ($directory) { "$directory/$name" } else { $name }
+                [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, (Join-Path $PSScriptRoot $relative), $relative) | Out-Null
+            }
+        }
+    } finally { $archive.Dispose() }
+    & scp.exe @sshOptions $package "${target}:$stage.zip"
+    if ($LASTEXITCODE -ne 0) { throw 'Upload des Programmpakets fehlgeschlagen.' }
+    & ssh.exe @sshOptions -t $target "umask 077; python3 -m zipfile -e $stage.zip $stage && tr -d '\r' < $stage/pi/install.sh > $stage/pi/setup.sh && sudo sh $stage/pi/setup.sh $stage $enableBring && rm -- $stage.zip"
+    if ($LASTEXITCODE -ne 0) { throw 'Die Einrichtung wurde nicht abgeschlossen. Bitte die Meldung auf dem Pi prüfen.' }
+} finally {
+    if (Test-Path -LiteralPath $package) { Remove-Item -LiteralPath $package }
+}
 Write-Host "Familienplaner: http://${Server}:8796/"
