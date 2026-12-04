@@ -20,6 +20,8 @@ Die Darstellung übernimmt Farben, Schrift, Navigation, Karten und Dialoge von T
 
 Der Bereich **Einkauf** erklärt auf GitHub die Einrichtung im Heimnetz. Die statische GitHub-Seite meldet sich nicht bei Bring! an. Die Live-Einkaufsliste wird im Familienplaner auf dem Pi genutzt.
 
+Das Haus-mit-Haken-Logo wird auch als Website- und Homebildschirm-Icon verwendet. Dafür sind ein Apple-Touch-Icon, Android-Icons und ein Web-App-Manifest hinterlegt. Eine bereits gespeicherte Verknüpfung bei Bedarf entfernen und die Seite erneut zum Homebildschirm hinzufügen. Die Icon-Dateien lassen sich bei einer Logoänderung mit `python tools/build_icons.py` neu erzeugen (Pillow nur für diesen Entwicklungsschritt erforderlich).
+
 Nach Änderungen an `web/` mit `python tools/build_pages.py` die statische Ausgabe in `docs/` aktualisieren und mit veröffentlichen. GitHub Pages verwendet den Branch `main` und den Ordner `/docs`. Zum lokalen Prüfen: `python -m http.server 8797 --directory docs`, dann `http://127.0.0.1:8797/` öffnen. Speichertests: `node --test tests/storage.test.cjs`.
 
 ## Bring! auf dem Pi verbinden
@@ -59,7 +61,7 @@ Den Quellordner auf den Pi kopieren oder das private Repository dort klonen. Auf
 ```sh
 sudo install -d -m 755 /opt/familienplaner/web
 sudo install -m 644 server.py bring_sync.py /opt/familienplaner/
-sudo install -m 644 web/index.html web/style.css web/app.js web/storage.js web/planning.js web/shopping.js /opt/familienplaner/web/
+sudo install -m 644 web/index.html web/style.css web/app.js web/storage.js web/planning.js web/shopping.js web/favicon.svg web/favicon.ico web/apple-touch-icon.png web/icon-192.png web/icon-512.png web/manifest.webmanifest /opt/familienplaner/web/
 sudo install -m 644 pi/familienplaner.service /etc/systemd/system/familienplaner.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now familienplaner.service

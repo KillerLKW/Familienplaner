@@ -6,7 +6,7 @@ if [ "$(id -u)" != 0 ]; then
 fi
 source_dir=$(realpath "$1")
 enable_bring=${2:-0}
-for path in server.py bring_sync.py requirements-bring.txt web/index.html web/style.css web/app.js web/storage.js web/planning.js web/shopping.js pi/familienplaner.service pi/bring.conf tools/setup_bring.py; do
+for path in server.py bring_sync.py requirements-bring.txt web/index.html web/style.css web/app.js web/storage.js web/planning.js web/shopping.js web/favicon.svg web/favicon.ico web/apple-touch-icon.png web/icon-192.png web/icon-512.png web/manifest.webmanifest pi/familienplaner.service pi/bring.conf tools/setup_bring.py; do
     test -f "$source_dir/$path"
 done
 python3 -c 'import sys; assert sys.version_info >= (3, 8), "Python 3.8 oder neuer erforderlich"'
@@ -40,7 +40,7 @@ if systemctl is-active --quiet familienplaner.service; then
     systemctl stop familienplaner.service
 fi
 install -m 644 "$source_dir/server.py" "$source_dir/bring_sync.py" "$source_dir/requirements-bring.txt" /opt/familienplaner/
-for name in index.html style.css app.js storage.js planning.js shopping.js; do
+for name in index.html style.css app.js storage.js planning.js shopping.js favicon.svg favicon.ico apple-touch-icon.png icon-192.png icon-512.png manifest.webmanifest; do
     install -m 644 "$source_dir/web/$name" /opt/familienplaner/web/
 done
 install -m 644 "$source_dir/tools/setup_bring.py" /opt/familienplaner/tools/

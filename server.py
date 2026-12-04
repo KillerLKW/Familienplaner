@@ -22,6 +22,12 @@ ASSETS = {
     "/planning.js": ("planning.js", "text/javascript"),
     "/shopping.js": ("shopping.js", "text/javascript"),
     "/style.css": ("style.css", "text/css"),
+    "/favicon.svg": ("favicon.svg", "image/svg+xml"),
+    "/favicon.ico": ("favicon.ico", "image/x-icon"),
+    "/apple-touch-icon.png": ("apple-touch-icon.png", "image/png"),
+    "/icon-192.png": ("icon-192.png", "image/png"),
+    "/icon-512.png": ("icon-512.png", "image/png"),
+    "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
 }
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS member (
@@ -90,7 +96,8 @@ class Planner(BaseHTTPRequestHandler):
         if mime == "application/json":
             payload = json.dumps(payload, ensure_ascii=False).encode()
         self.send_response(status)
-        self.send_header("Content-Type", mime + "; charset=utf-8")
+        text_mime = mime.startswith("text/") or mime in ("application/json", "application/manifest+json", "image/svg+xml")
+        self.send_header("Content-Type", mime + ("; charset=utf-8" if text_mime else ""))
         self.send_header("Content-Length", str(len(payload)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")

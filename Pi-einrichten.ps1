@@ -15,7 +15,7 @@ if ($Check) {
 }
 $groups = @{
     '' = @('server.py','bring_sync.py','requirements-bring.txt')
-    'web' = @('index.html','style.css','app.js','storage.js','planning.js','shopping.js')
+    'web' = @('index.html','style.css','app.js','storage.js','planning.js','shopping.js','favicon.svg','favicon.ico','apple-touch-icon.png','icon-192.png','icon-512.png','manifest.webmanifest')
     'pi' = @('familienplaner.service','bring.conf','install.sh')
     'tools' = @('setup_bring.py')
 }
