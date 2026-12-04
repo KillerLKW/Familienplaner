@@ -1,0 +1,229 @@
+"use strict";
+const $ = id => document.getElementById(id);
+let day = {members: [], tasks: [], date: ""};
+let actor = Number(localStorage.getItem("family.member")) || null;
+let filter = "all";
+let requestNumber = 0;
+let afterProfile = null;
+let selectAddedPerson = false;
+let taskId;
+let lastSnapshot = "";
+
+function element(tag, text, style) {
+  const node = document.createElement(tag);
+  if (text !== null) node.textContent = text;
+  if (style) node.className = style;
+  return node;
+}
+
+function showError(message) {
+  const dialog = document.querySelector("dialog[open]");
+  if (dialog) {
+    let box = dialog.querySelector(".dialog-error");
+    if (!box) {
+      box = element("p", "", "dialog-error");
+      box.setAttribute("role", "alert");
+      dialog.append(box);
+    }
+    box.textContent = message;
+  } else {
+    $("status").hidden = false;
+    $("status").textContent = message;
+  }
+}
+
+async function api(path, body) {
+  const response = await fetch("./api/" + path, body === undefined ? {} : {
+    method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)
+  });
+  if (!response.ok) {
+    const result = await response.json().catch(() => ({}));
+    throw new Error(result.error || "Der Pi ist gerade nicht erreichbar.");
+  }
+  return response.json();
+}
+
+async function refresh() {
+  const current = ++requestNumber;
+  try {
+    const next = await api("day");
+    if (current !== requestNumber) return;
+    const snapshot = JSON.stringify(next);
+    if (snapshot !== lastSnapshot) {
+      lastSnapshot = snapshot;
+      day = next;
+      render();
+    }
+    if ($("status").dataset.offline) {
+      $("status").hidden = true;
+      delete $("status").dataset.offline;
+    }
+  } catch {
+    if (current !== requestNumber) return;
+    $("status").hidden = false;
+    $("status").dataset.offline = "1";
+    $("status").textContent = "Verbindung zum Pi unterbrochen. Der Plan wird automatisch neu geladen.";
+  }
+}
+
+async function save(button, path, body, success) {
+  if (button.disabled) return;
+  button.disabled = true;
+  try {
+    const result = await api(path, body);
+    $("status").hidden = true;
+    if (success) success(result);
+  } catch (error) {
+    showError(error instanceof TypeError ? "Speichern fehlgeschlagen. Bitte die Verbindung prüfen." : error.message);
+  } finally {
+    button.disabled = false;
+    await refresh();
+  }
+}
+
+function taskRow(task) {
+  const row = element("li", null, task.finished ? "finished" : "");
+  const tick = element("button", null, "tick");
+  tick.setAttribute("aria-label", task.title + (task.finished ? " wieder öffnen" : " als erledigt markieren"));
+  const change = (button, action, owner) => save(button, "tasks/change", {
+    id: task.id, revision: task.revision, action, owner
+  });
+  tick.onclick = () => change(tick, task.finished ? "reopen" : "complete");
+  const copy = element("div", null, "task-copy");
+  const owner = day.members.find(member => member.id === task.owner);
+  copy.append(element("strong", task.title), element("small", owner?.name || "Unverteilt"));
+  row.append(tick, copy);
+  if (!task.finished && !owner) {
+    const claim = element("button", "Übernehmen", "claim");
+    claim.onclick = () => withProfile(() => change(claim, "claim", actor));
+    row.append(claim);
+  }
+  return row;
+}
+
+function render() {
+  const person = day.members.find(member => member.id === actor);
+  if (!person) actor = null;
+  $("profile").textContent = person ? person.name : "Profil wählen";
+  $("date").textContent = new Intl.DateTimeFormat("de-DE", {
+    weekday: "long", day: "numeric", month: "long"
+  }).format(new Date(day.date + "T12:00:00"));
+  const active = day.tasks.filter(task => !task.finished);
+  const completed = day.tasks.length - active.length;
+  $("summary").textContent = (active.length === 1 ? "1 offene Aufgabe" : active.length + " offene Aufgaben")
+    + " · " + completed + " heute erledigt";
+  for (const button of document.querySelectorAll("[data-filter]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.filter === filter));
+  }
+  const visible = day.tasks.filter(task =>
+    filter === "all" || (filter === "mine" && actor !== null && task.owner === actor)
+    || (filter === "free" && task.owner === null));
+  const open = visible.filter(task => !task.finished);
+  const done = visible.filter(task => task.finished);
+  $("open-tasks").replaceChildren(...open.map(taskRow));
+  $("done-tasks").replaceChildren(...done.map(taskRow));
+  $("done-section").hidden = done.length === 0;
+  $("done-count").textContent = "Erledigt (" + done.length + ")";
+  $("empty").hidden = open.length > 0;
+  $("empty-title").textContent = filter === "mine" ? "Du hast keine offenen Aufgaben"
+    : filter === "free" ? "Keine unverteilten Aufgaben" : "Keine offenen Aufgaben";
+  $("empty-text").textContent = filter === "all" ? "Über „＋ Aufgabe“ könnt ihr etwas eintragen."
+    : "Unter „Alle“ siehst du den ganzen Tagesplan.";
+  const people = day.members.map(member => {
+    const row = element("li", null, "person");
+    const count = active.filter(task => task.owner === member.id).length;
+    const detail = element("div", null);
+    detail.append(element("strong", member.name), element("small", count === 1 ? "1 offene Aufgabe" : count + " offene Aufgaben"));
+    const avatar = element("span", member.name[0].toLocaleUpperCase("de"), "avatar");
+    avatar.setAttribute("aria-hidden", "true");
+    row.append(avatar, detail);
+    return row;
+  });
+  $("people").replaceChildren(...(people.length ? people : [element("li", "Wer hilft im Haushalt mit?", "hint")]));
+}
+
+function openDialog(id) {
+  const dialog = $(id);
+  dialog.querySelector(".dialog-error")?.remove();
+  dialog.showModal();
+}
+
+function choose(id) {
+  actor = id;
+  localStorage.setItem("family.member", id);
+  if (day.date) render();
+  const callback = afterProfile;
+  afterProfile = null;
+  if (callback) callback();
+}
+
+function profiles(callback) {
+  afterProfile = callback;
+  $("profile-options").replaceChildren(...day.members.map(member => {
+    const button = element("button", member.name);
+    button.onclick = () => { $("profile-dialog").close(); choose(member.id); };
+    return button;
+  }));
+  openDialog("profile-dialog");
+}
+
+function withProfile(action) { if (actor) action(); else profiles(action); }
+
+function addPerson(selectOnSave) {
+  selectAddedPerson = selectOnSave;
+  $("person-form").reset();
+  openDialog("person-dialog");
+}
+
+$("profile").onclick = () => profiles(null);
+$("profile-new").onclick = () => { $("profile-dialog").close(); addPerson(true); };
+$("new-person").onclick = () => { afterProfile = null; addPerson(!actor); };
+$("person-form").onsubmit = async event => {
+  event.preventDefault();
+  const next = afterProfile;
+  await save(event.submitter, "members", {name: $("name").value.trim()}, result => {
+    $("person-dialog").close();
+    if (!day.members.some(member => member.id === result.id)) {
+      day.members.push({id: result.id, name: $("name").value.trim()});
+    }
+    if (selectAddedPerson) {
+      choose(result.id);
+    } else {
+      afterProfile = null;
+      if (next) next();
+    }
+  });
+};
+
+for (const button of document.querySelectorAll("[data-filter]")) {
+  button.onclick = () => {
+    const apply = () => { filter = button.dataset.filter; if (day.date) render(); };
+    if (button.dataset.filter === "mine") withProfile(apply); else apply();
+  };
+}
+for (const button of document.querySelectorAll(".cancel")) {
+  button.onclick = () => button.closest("dialog").close();
+}
+
+$("new-task").onclick = () => {
+  // getRandomValues is available over plain HTTP on the home network.
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  taskId = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("")
+    .replace(/^(........)(....)(....)(....)(............)$/, "$1-$2-$3-$4-$5");
+  $("task-form").reset();
+  $("owner").replaceChildren(new Option("Unverteilt", ""),
+    ...day.members.map(member => new Option(member.name, member.id)));
+  if (filter === "mine" && actor) $("owner").value = String(actor);
+  openDialog("task-dialog");
+};
+$("task-form").onsubmit = event => {
+  event.preventDefault();
+  save(event.submitter, "tasks", {
+    id: taskId, title: $("title").value.trim(), owner: Number($("owner").value) || null
+  }, () => { $("task-dialog").close(); });
+};
+refresh();
+setInterval(() => { if (!document.hidden) refresh(); }, 4000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });

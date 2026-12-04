@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#214d47">
+  <title>Heute · Familienplaner</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <header><div class="top">
+    <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Familienplaner</div>
+    <button class="profile-button" id="profile">Profil wählen</button>
+  </div></header>
+  <main>
+    <section class="hero" aria-labelledby="heading">
+      <div class="hero-copy"><p id="date"></p><h1 id="heading">Unser Tagesplan</h1><p id="summary" class="summary">Aufgaben werden geladen …</p></div>
+      <div class="scene" aria-hidden="true"><span class="sun"></span><span class="hill back"></span><span class="hill front"></span><span class="tree"></span><span class="house"><i></i><b></b></span></div>
+    </section>
+    <p id="status" role="status" hidden></p>
+    <div class="layout">
+      <section class="board">
+        <div class="section-head"><h2>Aufgaben</h2><button class="primary" id="new-task"><span aria-hidden="true">＋</span> Aufgabe</button></div>
+        <div class="filters" aria-label="Aufgaben filtern" role="group">
+          <button data-filter="all" aria-pressed="true">Alle</button>
+          <button data-filter="mine" aria-pressed="false">Meine</button>
+          <button data-filter="free" aria-pressed="false">Unverteilt</button>
+        </div>
+        <ul class="tasks" id="open-tasks"></ul>
+        <div id="empty" class="empty" hidden><span class="list-icon" aria-hidden="true">☷</span><strong id="empty-title"></strong><p id="empty-text"></p></div>
+        <details id="done-section" hidden><summary id="done-count"></summary><ul class="tasks" id="done-tasks"></ul></details>
+      </section>
+      <aside><div class="section-head"><h2>Unser Haushalt</h2></div><ul id="people"></ul><button id="new-person" class="secondary">＋ Person hinzufügen</button></aside>
+    </div>
+  </main>
+  <dialog id="task-dialog" aria-labelledby="task-heading"><form id="task-form">
+    <h2 id="task-heading">Aufgabe hinzufügen</h2>
+    <label>Was ist zu tun?<input id="title" maxlength="140" required placeholder="z. B. Altglas wegbringen"></label>
+    <label>Zuständig<select id="owner"></select></label>
+    <div class="actions"><button type="button" class="cancel">Abbrechen</button><button class="primary">Hinzufügen</button></div>
+  </form></dialog>
+  <dialog id="person-dialog" aria-labelledby="person-heading"><form id="person-form">
+    <h2 id="person-heading">Person hinzufügen</h2>
+    <label>Name<input id="name" maxlength="40" required autocomplete="off"></label>
+    <div class="actions"><button type="button" class="cancel">Abbrechen</button><button class="primary">Hinzufügen</button></div>
+  </form></dialog>
+  <dialog id="profile-dialog" aria-labelledby="profile-heading"><h2 id="profile-heading">Wer nutzt dieses Gerät?</h2>
+    <div id="profile-options"></div><button id="profile-new" class="secondary">＋ Neues Profil</button>
+    <div class="actions"><button class="cancel">Schließen</button></div>
+  </dialog>
+</body>
+</html>

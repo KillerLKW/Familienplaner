@@ -1,0 +1,18 @@
+[Unit]
+Description=Familienplaner im Heimnetz
+After=network.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=familienplaner
+ExecStart=/usr/bin/python3 /opt/familienplaner/server.py --host 0.0.0.0 --port 8796 --db /var/lib/familienplaner/plan.sqlite3
+Environment=TZ=Europe/Berlin
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
