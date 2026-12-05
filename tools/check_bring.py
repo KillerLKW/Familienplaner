@@ -56,8 +56,10 @@ async def diagnose(config, complete_test, report):
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
         client = Bring(TracedSession(session, report), config["email"], config["password"])
         report["phase"] = "login"
+        print("[Bring-Pruefung] Anmeldung bei Bring! ...", flush=True)
         await client.login()
         report["phase"] = "read"
+        print("[Bring-Pruefung] Testartikel lesen ...", flush=True)
         before = await client.get_list(config["list_uuid"])
         item = test_item(before)
         item_id = item.uuid
@@ -65,12 +67,14 @@ async def diagnose(config, complete_test, report):
         report["before"] = state(before, item_id)
         if complete_test:
             report["phase"] = "complete_test"
+            print("[Bring-Pruefung] Nur Test B als gekauft markieren ...", flush=True)
             await client.batch_update_list(config["list_uuid"],
                 {"uuid": item_id, "itemId": item.itemId, "spec": item.specification},
                 BringItemOperation.COMPLETE)
     # A second login/session excludes stale data in the SDK's ETag cache.
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
         report["phase"] = "fresh_read"
+        print("[Bring-Pruefung] Ergebnis mit neuer Anmeldung pruefen ...", flush=True)
         fresh = Bring(session, config["email"], config["password"])
         await fresh.login()
         after = await fresh.get_list(config["list_uuid"])

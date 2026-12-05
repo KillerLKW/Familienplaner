@@ -15,21 +15,25 @@ if ($Check) {
     return
 }
 if ($BringCheck) {
+    . (Join-Path $PSScriptRoot 'tools/Invoke-InteractiveDiagnostic.ps1')
     $probe = '.familienplaner-check-' + [guid]::NewGuid().ToString('N') + '.py'
+    Write-Host '1/2: Pruefdatei auf den Pi laden. SSH-Passwort bei Abfrage eingeben.'
     & scp.exe @sshOptions (Join-Path $PSScriptRoot 'tools/check_bring.py') "${target}:$probe"
     if ($LASTEXITCODE -ne 0) { throw 'Upload der Bring!-Prüfung fehlgeschlagen.' }
-    Write-Host 'Prüft die echte Bring!-Verbindung und hakt ausschließlich den eindeutigen Artikel Familienplaner Test B ab.'
-    $diagnosticLine = $null
-    & ssh.exe @sshOptions -t $target "sudo /opt/familienplaner/.venv-bring/bin/python $probe --complete-test; probe_status=`$?; rm -- $probe; exit `$probe_status" | ForEach-Object {
-        Write-Host $_
-        if ($_.Trim().StartsWith('{"diagnostic_version"')) { $diagnosticLine = $_.Trim() }
-    }
+    Write-Host '2/2: Bring!-Pruefung starten. SSH- und sudo-Passwort bei Abfrage eingeben.'
+    Write-Host 'Es wird nur Familienplaner Test B abgehaekt. Der Test kann bis zu 80 Sekunden dauern.'
+    $remoteCommand = "sudo /opt/familienplaner/.venv-bring/bin/python -u $probe --complete-test; probe_status=`$?; rm -- $probe; exit `$probe_status"
+    $argumentString = ($sshOptions -join ' ') + ' -t ' + $target + ' "' + $remoteCommand + '"'
+    $result = Invoke-InteractiveDiagnostic -Executable (Get-Command ssh.exe -CommandType Application).Source -ArgumentString $argumentString
+    $diagnosticLine = $result.DiagnosticLine
     if ($diagnosticLine) {
         $diagnosticDir = Join-Path $PSScriptRoot 'data'
         [IO.Directory]::CreateDirectory($diagnosticDir) | Out-Null
         [IO.File]::WriteAllText((Join-Path $diagnosticDir 'bring-diagnostic.json'), $diagnosticLine, [Text.UTF8Encoding]::new($false))
     }
-    if ($LASTEXITCODE -ne 0) { throw 'Bring!-Prüfung fehlgeschlagen. Bitte die technische Ausgabe prüfen.' }
+    if ($result.ExitCode -ne 0) { throw 'Bring!-Pruefung fehlgeschlagen. Bitte die technische Ausgabe pruefen.' }
+    if (-not $diagnosticLine) { throw 'Die Pruefung hat kein Ergebnis geliefert.' }
+    Write-Host 'Pruefung abgeschlossen. Das technische Ergebnis wurde lokal gespeichert.'
     return
 }
 $groups = @{

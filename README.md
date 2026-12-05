@@ -52,6 +52,8 @@ Tests mit installiertem optionalem Paket: `python -m unittest discover -s tests 
 
 **Gezielte Bring!-Diagnose:** `Bring-pruefen.cmd` lädt nur den Diagnosehelfer auf den Pi und führt ihn mit dessen vorhandener Bring!-Konfiguration aus. Er prüft die installierten Programm-Prüfsummen und die SDK-Version, hakt ausschließlich den eindeutig vorhandenen offenen Artikel **Familienplaner Test B** ab und liest die Liste mit einer neuen Anmeldung erneut. Fehlt der Testartikel oder gibt es mehrere gleichnamige offene Artikel, wird nichts gesendet. Die Ausgabe enthält nur technische Prüfergebnisse und wird lokal unter `data/bring-diagnostic.json` abgelegt; Zugangsdaten und andere Einkaufsartikel werden nicht ausgegeben. Die temporäre Prüfdatei auf dem Pi wird anschließend entfernt. Dieser Diagnoseaufruf installiert keine neue Serverversion.
 
+SSH- und sudo-Abfragen werden unmittelbar angezeigt, auch ohne Zeilenumbruch. Die Konsoleneingabe bleibt direkt verbunden; die Ergebniserfassung verwendet keine zeilenweise PowerShell-Pipeline. Die Prüfung zeigt ihren aktuellen Schritt und dauert höchstens etwa 80 Sekunden nach der Anmeldung. Ein noch wartendes altes Prüffenster zuerst mit `Strg+C` beenden, dann `Bring-pruefen.cmd` erneut starten.
+
 ## Auf dem Rechner ausprobieren
 
 Mit Python ab 3.8 im Projektordner starten. Alle benötigten Module gehören zur Python-Standardbibliothek.
