@@ -3,6 +3,7 @@ param(
     [ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9.-]*$')][string]$Server = 'homeserver.fritz.box',
     [ValidatePattern('^[a-z_][a-z0-9_-]*$')][string]$PiUser = 'ludwig',
     [switch]$Bring,
+    [switch]$BringCheck,
     [switch]$Check
 )
 $ErrorActionPreference = 'Stop'
@@ -11,6 +12,24 @@ $sshOptions = @('-o','ConnectTimeout=10','-o','StrictHostKeyChecking=yes')
 if ($Check) {
     & ssh.exe @sshOptions $target 'python3 --version'
     if ($LASTEXITCODE -ne 0) { throw 'SSH-Anmeldung fehlgeschlagen.' }
+    return
+}
+if ($BringCheck) {
+    $probe = '.familienplaner-check-' + [guid]::NewGuid().ToString('N') + '.py'
+    & scp.exe @sshOptions (Join-Path $PSScriptRoot 'tools/check_bring.py') "${target}:$probe"
+    if ($LASTEXITCODE -ne 0) { throw 'Upload der Bring!-Prüfung fehlgeschlagen.' }
+    Write-Host 'Prüft die echte Bring!-Verbindung und hakt ausschließlich den eindeutigen Artikel Familienplaner Test B ab.'
+    $diagnosticLine = $null
+    & ssh.exe @sshOptions -t $target "sudo /opt/familienplaner/.venv-bring/bin/python $probe --complete-test; probe_status=`$?; rm -- $probe; exit `$probe_status" | ForEach-Object {
+        Write-Host $_
+        if ($_.Trim().StartsWith('{"diagnostic_version"')) { $diagnosticLine = $_.Trim() }
+    }
+    if ($diagnosticLine) {
+        $diagnosticDir = Join-Path $PSScriptRoot 'data'
+        [IO.Directory]::CreateDirectory($diagnosticDir) | Out-Null
+        [IO.File]::WriteAllText((Join-Path $diagnosticDir 'bring-diagnostic.json'), $diagnosticLine, [Text.UTF8Encoding]::new($false))
+    }
+    if ($LASTEXITCODE -ne 0) { throw 'Bring!-Prüfung fehlgeschlagen. Bitte die technische Ausgabe prüfen.' }
     return
 }
 $groups = @{

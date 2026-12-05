@@ -42,11 +42,15 @@ Danach [den Familienplaner im Heimnetz](https://homeserver.fritz.box/familienpla
 
 Wenn eine Änderung gesendet, der anschließende Abruf aber fehlgeschlagen ist, zeigt die App diesen Unterschied an. Bestätigte Anfragen werden auf dem Server vermerkt, damit ein erneuter Sendeversuch keine bereits gekaufte Position wieder öffnet. Artikel werden über ihre UUID unterschieden, auch bei gleichem Namen.
 
+Liefert Bring! nach dem Abhaken weiterhin einen offenen Artikel zurück, meldet der Planer das Abhaken als noch nicht bestätigt. Auch ein erneuter Versuch mit derselben Anfrage meldet erst dann Erfolg, wenn der Artikel tatsächlich nicht mehr offen ist. Die bereits angenommene Änderung wird dabei nicht erneut gesendet.
+
 Bring! kann einen erneut hinzugefügten Artikel mit derselben UUID gleichzeitig als offen und als zuletzt gekauft melden. In diesem Fall gilt er im Planer als offen; das Abhaken wird weiterhin an Bring! gesendet. Gleiche UUIDs werden innerhalb einer Liste nur einmal angezeigt.
 
 **Live-Abnahme noch offen:** Mit dem eigenen Bring!-Konto einen eindeutig benannten Testartikel im Planer hinzufügen, in Bring! prüfen und dort abhaken; nach **Neu abrufen** muss er im Planer unter **Zuletzt gekauft** erscheinen. Anschließend den Gegenweg (in Bring! hinzufügen, im Planer abhaken) prüfen. Erst danach gilt die Bring!-Anbindung für den Familienbetrieb als abgenommen. Automatisierte Tests verwenden ausschließlich simulierte Antworten und keine echten Zugangsdaten.
 
 Tests mit installiertem optionalem Paket: `python -m unittest discover -s tests -p 'test_*.py'`. Für lokale Browserprüfungen gibt es `python tests/serve_bring_preview.py`; die dortigen QA-Schaltflächen und Testdaten sind nicht Bestandteil des installierten Dienstes.
+
+**Gezielte Bring!-Diagnose:** `Bring-pruefen.cmd` lädt nur den Diagnosehelfer auf den Pi und führt ihn mit dessen vorhandener Bring!-Konfiguration aus. Er prüft die installierten Programm-Prüfsummen und die SDK-Version, hakt ausschließlich den eindeutig vorhandenen offenen Artikel **Familienplaner Test B** ab und liest die Liste mit einer neuen Anmeldung erneut. Fehlt der Testartikel oder gibt es mehrere gleichnamige offene Artikel, wird nichts gesendet. Die Ausgabe enthält nur technische Prüfergebnisse und wird lokal unter `data/bring-diagnostic.json` abgelegt; Zugangsdaten und andere Einkaufsartikel werden nicht ausgegeben. Die temporäre Prüfdatei auf dem Pi wird anschließend entfernt. Dieser Diagnoseaufruf installiert keine neue Serverversion.
 
 ## Auf dem Rechner ausprobieren
 

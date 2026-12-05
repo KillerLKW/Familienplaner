@@ -69,6 +69,7 @@ class FakeAdapter:
         self.fail_reads = False
         self.fail_writes = False
         self.fail_after_write = False
+        self.ignore_writes = False
 
     def call(self, action, item=None):
         self.calls.append((action, copy.deepcopy(item)))
@@ -78,6 +79,8 @@ class FakeAdapter:
             return copy.deepcopy(self.data)
         if self.fail_writes:
             raise RuntimeError("Private upstream response must never appear in the client")
+        if self.ignore_writes:
+            return
         if action == "add":
             self.data["items"].append(copy.deepcopy(item))
         elif action == "complete":
@@ -202,6 +205,25 @@ class BringServiceTests(unittest.TestCase):
         item = {"id": ITEM, "name": "Milch", "spec": ""}
         self.adapter.data = {"items": [item, item], "recent": []}
         self.assertEqual(self.service.snapshot()["items"], [item])
+
+    def test_accepted_but_ineffective_completion_is_not_reported_as_success(self):
+        self.adapter.data["items"] = [{"id": ITEM, "name": "Milch", "spec": ""}]
+        self.adapter.ignore_writes = True
+        body = {"action": "complete", "id": ITEM, "request_id": REQUEST}
+        for _ in range(2):
+            status, response = self.service.change(body)
+            self.assertEqual(status, 409)
+            self.assertFalse(response["ok"])
+            self.assertIn("weiterhin als offen", response["error"])
+            self.assertFalse(response["shopping"]["stale"])
+        self.assertEqual(len([action for action, _ in self.adapter.calls if action == "complete"]), 1)
+        # A later real completion can confirm the receipt without another write.
+        self.adapter.data["recent"] = self.adapter.data["items"]
+        self.adapter.data["items"] = []
+        status, response = self.service.change(body)
+        self.assertEqual(status, 200)
+        self.assertTrue(response["ok"])
+        self.assertEqual(len([action for action, _ in self.adapter.calls if action == "complete"]), 1)
 
     def test_cache_of_another_list_is_never_returned(self):
         self.add()

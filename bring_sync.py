@@ -206,6 +206,17 @@ class BringService:
                 self._read()
             return self._snapshot()
 
+    def _change_result(self, action, item_id):
+        # A successful upstream HTTP response alone does not confirm completion.
+        # Keep the receipt to avoid repeating a write, but report a still-open
+        # article consistently on the original request and on later retries.
+        if (action == "complete" and self.error is None and self.cache is not None
+                and any(row["id"] == item_id for row in self.cache["items"])):
+            return 409, {"ok": False,
+                         "error": "Bring! zeigt diesen Artikel weiterhin als offen. Das Abhaken ist noch nicht bestätigt. Bitte erneut abrufen.",
+                         "shopping": self._snapshot()}
+        return 200, {"ok": True, "shopping": self._snapshot()}
+
     def change(self, body):
         if not self.config:
             return 409, {"ok": False, "error": "Bring! ist auf diesem Server noch nicht eingerichtet.", "shopping": self.snapshot()}
@@ -234,7 +245,7 @@ class BringService:
                 if receipt[0] != payload:
                     return 409, {"ok": False, "error": "Diese Anfrage wurde bereits für einen anderen Artikel verwendet."}
                 self._read()
-                return 200, {"ok": True, "shopping": self._snapshot()}
+                return self._change_result(action, item_id)
             # Fetch immediately before writing, so stale screens cannot complete another item.
             if not self._read():
                 return 503, {"ok": False, "error": "Änderung nicht gesendet. Bitte die Liste erneut abrufen.", "shopping": self._snapshot()}
@@ -252,7 +263,7 @@ class BringService:
                 self.error = "Die Änderung konnte nicht bestätigt werden. Bitte erneut abrufen und den Artikel prüfen."
                 return 503, {"ok": False, "error": self.error, "shopping": self._snapshot()}
             self._read()
-            return 200, {"ok": True, "shopping": self._snapshot()}
+            return self._change_result(action, item_id)
 
     def close(self):
         if self.adapter:
